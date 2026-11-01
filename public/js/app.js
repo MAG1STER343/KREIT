@@ -204,73 +204,6 @@
         }
     }
 
-    // ================== CYBER TEXT SCRAMBLE ANIMATION (1 СЕКУНДА) ==================
-    let isScrambling = false;
-    function runTextScrambleAnimation(durationMs = 1000) {
-        if (isScrambling) return;
-        isScrambling = true;
-
-        const glyphs = "01010101ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!<>-_\\/[]{}—=+*^?#%&@";
-        const selectors = [
-            ".brand-title", ".brand-sub", ".stat-label", ".stat-value",
-            ".tab-btn", ".pill-filter", ".panel-header-title", ".tech-table th",
-            ".podium-name", ".podium-rank-pill", ".podium-rank-label", ".podium-score-val",
-            ".auth-hero-gen-big", ".hero-stat-label", ".hero-stat-val",
-            ".table-user-name", ".table-user-sub", ".uwh-username", ".uwh-metric-val"
-        ];
-
-        const elements = document.querySelectorAll(selectors.join(", "));
-        const targets = [];
-
-        elements.forEach(el => {
-            const txt = (el.innerText || "").trim();
-            if (txt.length > 0 && el.children.length === 0) {
-                targets.push({
-                    el: el,
-                    text: txt,
-                    length: txt.length
-                });
-            }
-        });
-
-        if (targets.length === 0) {
-            isScrambling = false;
-            return;
-        }
-
-        const startTime = performance.now();
-
-        function step(now) {
-            const elapsed = now - startTime;
-            const progress = Math.min(1, elapsed / durationMs);
-
-            targets.forEach(item => {
-                const resolved = Math.floor(progress * item.length);
-                let out = "";
-                for (let i = 0; i < item.length; i++) {
-                    const originalChar = item.text[i];
-                    if (i < resolved || originalChar === " " || originalChar === "\n" || originalChar === "•" || originalChar === "⭐" || originalChar === "🔥" || originalChar === "🛡️" || originalChar === "🪙") {
-                        out += originalChar;
-                    } else {
-                        out += glyphs[Math.floor(Math.random() * glyphs.length)];
-                    }
-                }
-                item.el.innerText = out;
-            });
-
-            if (progress < 1) {
-                requestAnimationFrame(step);
-            } else {
-                targets.forEach(item => {
-                    item.el.innerText = item.text;
-                });
-                isScrambling = false;
-            }
-        }
-
-        requestAnimationFrame(step);
-    }
-
     function updateStatusBadge(isOnline, lastSync, isCached) {
         const badge = document.getElementById("bot-status-badge");
         const statusText = document.getElementById("bot-status-text");
@@ -279,7 +212,7 @@
         if (isOnline) {
             badge.className = "status-pill online";
             statusText.innerText = "БОТ В СЕТИ";
-            syncTimer.innerText = "• Непрерывное подключение (3с)";
+            syncTimer.innerText = "• каждые 5 сек";
         } else {
             badge.className = "status-pill offline";
             statusText.innerText = "БОТ ОФФЛАЙН";
@@ -322,7 +255,7 @@
         const guestLock = document.getElementById("profile-guest-lock");
         const profileContent = document.getElementById("profile-auth-content");
         if (!currentUser) {
-            guestLock.style.display = "block";
+            guestLock.style.display = "grid";
             profileContent.style.display = "none";
             return;
         }
@@ -380,8 +313,8 @@
     function renderShopView() {
         const hasSession = Boolean(currentUser && currentUser.site_token);
         const isOnline = Boolean(globalData && globalData.bot_online);
-        document.getElementById("shop-guest-lock").style.display = hasSession ? "none" : "block";
-        document.getElementById("shop-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("shop-guest-lock").style.display = hasSession ? "none" : "grid";
+        document.getElementById("shop-offline-lock").style.display = hasSession && !isOnline ? "grid" : "none";
         document.getElementById("shop-auth-content").style.display = hasSession && isOnline ? "block" : "none";
 
         if (!hasSession || !isOnline) return;
@@ -490,8 +423,8 @@
     function renderCaseView() {
         const hasSession = Boolean(currentUser && currentUser.site_token);
         const isOnline = Boolean(globalData && globalData.bot_online);
-        document.getElementById("case-guest-lock").style.display = hasSession ? "none" : "block";
-        document.getElementById("case-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("case-guest-lock").style.display = hasSession ? "none" : "grid";
+        document.getElementById("case-offline-lock").style.display = hasSession && !isOnline ? "grid" : "none";
         document.getElementById("case-auth-content").style.display = hasSession && isOnline ? "block" : "none";
         if (hasSession) {
             document.getElementById("case-user-count").innerText = `${currentUser.cases_count || 0}`;
@@ -982,7 +915,6 @@
                 btn.classList.add("active");
                 currentTab = btn.dataset.tab;
                 renderActiveView();
-                runTextScrambleAnimation(800);
             });
         });
 
@@ -1028,7 +960,6 @@
                 pill.classList.add("active");
                 currentLeaderFilter = pill.dataset.filter;
                 renderLeaderboard();
-                runTextScrambleAnimation(600);
             });
         });
 
@@ -1219,7 +1150,6 @@
 
                         renderAuthHeroBanner();
                         renderActiveView();
-                        runTextScrambleAnimation(1000);
                     } else {
                         if (loginErrorMsg) {
                             loginErrorMsg.innerText = result.error || "Неверный юзернейм или пароль!";
@@ -1284,7 +1214,6 @@
 
                         renderAuthHeroBanner();
                         renderActiveView();
-                        runTextScrambleAnimation(1000);
                     } else {
                         if (codeErrorMsg) {
                             codeErrorMsg.innerText = result.error || "Неверный или просроченный код!";
@@ -1342,7 +1271,6 @@
                         window.history.replaceState({}, document.title, window.location.pathname);
                         renderAuthHeroBanner();
                         renderActiveView();
-                        runTextScrambleAnimation(1000);
                         return true;
                     }
                 }
@@ -1393,7 +1321,6 @@
                             window.history.replaceState({}, document.title, window.location.pathname);
                             renderAuthHeroBanner();
                             renderActiveView();
-                            runTextScrambleAnimation(1000);
                             return true;
                         }
                     }
@@ -1409,8 +1336,6 @@
             // Check for direct login from Discord button or OAuth
             await checkUrlAutoLogin();
             await checkDiscordOAuthCallback();
-            // Run text scramble animation on first load (1 sec)
-            runTextScrambleAnimation(1000);
         });
         setInterval(fetchSyncData, 3000);
     });
