@@ -1,6 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 
+function stripPrivateFields(value) {
+    if (Array.isArray(value)) return value.map(stripPrivateFields);
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(
+            Object.entries(value)
+                .filter(([key]) => key !== 'gen_password')
+                .map(([key, item]) => [key, stripPrivateFields(item)])
+        );
+    }
+    return value;
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -45,6 +57,8 @@ module.exports = async (req, res) => {
     if (!data) {
         data = { bot_online: false, is_cached: true, users: [], leaderboard: {}, stats: {} };
     }
+
+    data = stripPrivateFields(data);
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 's-maxage=5, stale-while-revalidate');

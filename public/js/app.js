@@ -5,11 +5,19 @@
 
 (function () {
     let globalData = null;
-    let currentTab = "leaderboard";
+    let currentTab = "kreit";
+    let currentKreitView = "leaderboard";
     let currentLeaderFilter = "coins";
     let searchQuery = "";
     let selectedColor = "all";
     let sortBy = "coins";
+    let shopCatalog = null;
+    let shopCatalogLoading = false;
+    let lastShopCatalogAttemptAt = 0;
+    let newsItems = [];
+    let newsIndex = 0;
+    let newsLoading = false;
+    let lastNewsFetchAt = 0;
 
     // Current authorized user (saved in localStorage)
     let currentUser = null;
@@ -96,6 +104,10 @@
             updateStatsOverview(data.stats, data.users);
             syncCurrentUserData();
             renderActiveView();
+            if (online && Date.now() - lastNewsFetchAt > 60000) {
+                lastNewsFetchAt = Date.now();
+                fetchNews();
+            }
         } else {
             updateStatusBadge(false, 0, true);
         }
@@ -132,8 +144,11 @@
         hero.style.display = "block";
         hero.style.setProperty("--user-hero-color", hex);
 
-        if (loginBtn) loginBtn.classList.add("logged-in");
-        if (loginLabel) loginLabel.innerText = currentUser.display_name || currentUser.username || "ПРОФИЛЬ";
+        const hasSession = Boolean(currentUser.site_token);
+        if (loginBtn) loginBtn.classList.toggle("logged-in", hasSession);
+        if (loginLabel) loginLabel.innerText = hasSession
+            ? (currentUser.display_name || currentUser.username || "ПРОФИЛЬ")
+            : "ВОЙТИ";
 
         const genNum = currentUser.gen_number || "—";
         const genBig = document.getElementById("auth-hero-gen-big");
@@ -267,8 +282,8 @@
             syncTimer.innerText = "• Непрерывное подключение (3с)";
         } else {
             badge.className = "status-pill offline";
-            statusText.innerText = "ПОИСК СИГНАЛА БОТА...";
-            syncTimer.innerText = "• Постоянное автоподключение (3с)";
+            statusText.innerText = "БОТ ОФФЛАЙН";
+            syncTimer.innerText = "• Покупки закрыты";
         }
     }
 
@@ -287,15 +302,327 @@
 
     // ================== VIEWS ROUTER ==================
     function renderActiveView() {
-        if (!globalData) return;
+        const kreitSubnav = document.getElementById("kreit-subnav");
+        if (kreitSubnav) kreitSubnav.style.display = currentTab === "kreit" ? "flex" : "none";
 
-        if (currentTab === "leaderboard") {
-            renderLeaderboard();
-        } else if (currentTab === "users") {
-            renderUsersCatalog();
-        } else if (currentTab === "market") {
-            renderMarket();
+        let visibleView = currentTab === "kreit" ? currentKreitView : currentTab;
+        document.querySelectorAll(".view-section").forEach(section => section.classList.remove("active"));
+        const activeSection = document.getElementById(`view-${visibleView}`);
+        if (activeSection) activeSection.classList.add("active");
+
+        if (globalData && visibleView === "leaderboard") renderLeaderboard();
+        if (globalData && visibleView === "users") renderUsersCatalog();
+        if (globalData && visibleView === "market") renderMarket();
+        if (visibleView === "profile") renderProfileView();
+        if (currentTab === "shop") renderShopView();
+        if (currentTab === "case") renderCaseView();
+    }
+
+    function renderProfileView() {
+        const guestLock = document.getElementById("profile-guest-lock");
+        const profileContent = document.getElementById("profile-auth-content");
+        if (!currentUser) {
+            guestLock.style.display = "block";
+            profileContent.style.display = "none";
+            return;
         }
+
+        guestLock.style.display = "none";
+        profileContent.style.display = "block";
+        const details = [
+            ["Discord", currentUser.display_name || currentUser.username],
+            ["Discord ID", currentUser.user_id],
+            ["Псевдоним сайта", currentUser.site_username],
+            ["GEN", currentUser.gen_number],
+            ["Расцветка GEN", currentUser.gen_color],
+            ["G.COIN", formatNumber(currentUser.coins)],
+            ["STARS", formatStars(currentUser.stars)],
+            ["Уровень / XP", `LVL ${currentUser.level || 1} / ${formatNumber(currentUser.experience)}`],
+            ["Сообщения", formatNumber(currentUser.messages_count)],
+            ["Голосовая активность", `${Math.floor((currentUser.voice_minutes || 0) / 60)} ч ${(currentUser.voice_minutes || 0) % 60} мин`],
+            ["Фактор доверия", `${parseFloat(currentUser.factor || 60).toFixed(1)} / 120`],
+            ["Репутация", currentUser.reputation],
+            ["Серия активности", `${currentUser.activity_streak_days || 0} дн.`],
+            ["Кейсы", currentUser.cases_count || 0],
+            ["Steam", currentUser.steam_nickname || currentUser.steam_id],
+            ["FACEIT", currentUser.faceit_nickname || (currentUser.faceit_level ? `уровень ${currentUser.faceit_level}` : "")],
+            ["Дата регистрации", currentUser.registered ? "Аккаунт GENY активен" : ""],
+        ].filter(entry => entry[1] !== undefined && entry[1] !== null && entry[1] !== "");
+
+        document.getElementById("profile-details-grid").innerHTML = details.map(([label, value]) => `
+            <div class="profile-detail-card">
+                <span>${escapeHtml(label)}</span>
+                <strong>${escapeHtml(value)}</strong>
+            </div>
+        `).join("");
+
+        const roles = currentUser.discord_roles || [];
+        document.getElementById("profile-roles").innerHTML = renderInventoryItems(
+            roles.map(name => ({ name })), "Нет ролей"
+        );
+        document.getElementById("profile-presents").innerHTML = renderInventoryItems(
+            currentUser.all_presents || currentUser.equipped_presents || [], "Подарков пока нет"
+        );
+        document.getElementById("profile-skins").innerHTML = renderInventoryItems(
+            currentUser.skins || [], "Скинов пока нет"
+        );
+    }
+
+    function renderInventoryItems(items, emptyMessage) {
+        if (!items.length) return `<div class="inventory-empty">${escapeHtml(emptyMessage)}</div>`;
+        return items.map(item => {
+            const name = item.name || item.present_name || item.skin_name || "Предмет";
+            const detail = item.skin_name ? "Кейс-дроп" : (item.equipped ? "Надет" : "В коллекции");
+            return `<div class="inventory-item-card"><span class="inventory-item-icon">${item.skin_name ? "✦" : "◇"}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small></div></div>`;
+        }).join("");
+    }
+
+    function renderShopView() {
+        const hasSession = Boolean(currentUser && currentUser.site_token);
+        const isOnline = Boolean(globalData && globalData.bot_online);
+        document.getElementById("shop-guest-lock").style.display = hasSession ? "none" : "block";
+        document.getElementById("shop-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("shop-auth-content").style.display = hasSession && isOnline ? "block" : "none";
+
+        if (!hasSession || !isOnline) return;
+        document.getElementById("shop-balance-coins").innerText = `${formatNumber(currentUser.coins)} G.COIN`;
+        document.getElementById("shop-balance-stars").innerText = `${formatStars(currentUser.stars)} STARS`;
+        if (shopCatalog) {
+            renderProductGrid("shop-gen-grid", "gen", shopCatalog.gen || []);
+            renderProductGrid("shop-role-grid", "role", shopCatalog.roles || []);
+            renderProductGrid("shop-present-grid", "present", shopCatalog.presents || []);
+            document.getElementById("shop-catalog-message").innerText = "";
+        } else if (!shopCatalogLoading && Date.now() - lastShopCatalogAttemptAt > 15000) {
+            loadShopCatalog();
+        }
+    }
+
+    async function loadShopCatalog() {
+        shopCatalogLoading = true;
+        lastShopCatalogAttemptAt = Date.now();
+        const message = document.getElementById("shop-catalog-message");
+        if (message) message.innerText = "Загружаем каталог бота…";
+        try {
+            const response = await fetch("/api/shop");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Каталог временно недоступен");
+            shopCatalog = data;
+            renderShopView();
+        } catch (error) {
+            if (message) message.innerText = error.message || "Не удалось загрузить каталог";
+        } finally {
+            shopCatalogLoading = false;
+        }
+    }
+
+    function renderProductGrid(containerId, kind, products) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        if (!products.length) {
+            container.innerHTML = `<div class="inventory-empty">Сейчас нет доступных товаров</div>`;
+            return;
+        }
+        container.innerHTML = products.map(product => {
+            const currencies = Object.entries(product.prices || {});
+            const currencyOptions = currencies.map(([currency, price]) =>
+                `<option value="${escapeHtml(currency)}">${currency === "STARS" ? formatStars(price) : formatNumber(price)} ${escapeHtml(currency)}</option>`
+            ).join("");
+            return `
+                <article class="store-product-card">
+                    <div class="store-product-icon">${kind === "gen" ? "🧬" : kind === "role" ? "◈" : "🎁"}</div>
+                    <h3>${escapeHtml(product.name)}</h3>
+                    <p>${escapeHtml(product.description || "")}</p>
+                    <label class="product-currency-label">Оплата
+                        <select class="product-currency">${currencyOptions}</select>
+                    </label>
+                    <button class="product-buy-button" data-kind="${kind}" data-product-id="${escapeHtml(product.id)}">КУПИТЬ <span>↗</span></button>
+                </article>
+            `;
+        }).join("");
+    }
+
+    async function fetchNews() {
+        if (newsLoading) return;
+        if (!globalData || !globalData.bot_online) {
+            const content = document.getElementById("news-content");
+            if (content) content.innerText = "Новости доступны после подключения Discord-бота.";
+            return;
+        }
+        newsLoading = true;
+        try {
+            const response = await fetch("/api/news");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Не удалось загрузить новости");
+            newsItems = data.items || [];
+            newsIndex = 0;
+            renderNews();
+        } catch (error) {
+            const content = document.getElementById("news-content");
+            if (content) content.innerText = error.message || "Новости временно недоступны.";
+        } finally {
+            newsLoading = false;
+        }
+    }
+
+    function renderNews() {
+        const content = document.getElementById("news-content");
+        const counter = document.getElementById("news-counter");
+        if (!content || !counter) return;
+        if (!newsItems.length) {
+            content.innerText = "В канале пока нет новостей.";
+            counter.innerText = "0 / 0";
+            return;
+        }
+
+        const item = newsItems[newsIndex];
+        const date = new Date(item.created_at);
+        const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("ru-RU");
+        content.innerHTML = `
+            <div class="news-message">
+                <span class="news-author">${escapeHtml(item.author || "GENY NETWORK")}</span>
+                <time>${escapeHtml(dateLabel)}</time>
+                <p>${escapeHtml(item.content || "")}</p>
+            </div>
+        `;
+        counter.innerText = `${newsIndex + 1} / ${newsItems.length}`;
+    }
+
+    function renderCaseView() {
+        const hasSession = Boolean(currentUser && currentUser.site_token);
+        const isOnline = Boolean(globalData && globalData.bot_online);
+        document.getElementById("case-guest-lock").style.display = hasSession ? "none" : "block";
+        document.getElementById("case-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("case-auth-content").style.display = hasSession && isOnline ? "block" : "none";
+        if (hasSession) {
+            document.getElementById("case-user-count").innerText = `${currentUser.cases_count || 0}`;
+            document.getElementById("case-user-coins").innerText = `${formatNumber(currentUser.coins)} G.COIN`;
+        }
+    }
+
+    function createRequestId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return window.crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    async function submitShopPurchase(button) {
+        if (!currentUser || !currentUser.site_token) {
+            document.getElementById("btn-open-login").click();
+            return;
+        }
+        if (!globalData || !globalData.bot_online) {
+            document.getElementById("shop-catalog-message").innerText = "Бот офлайн. Покупки закрыты.";
+            renderShopView();
+            return;
+        }
+
+        const card = button.closest(".store-product-card");
+        const currencySelect = card.querySelector(".product-currency");
+        const payload = {
+            request_id: createRequestId(),
+            kind: button.dataset.kind,
+            product_id: button.dataset.productId,
+            currency: currencySelect ? currencySelect.value : "G.COIN",
+        };
+        button.disabled = true;
+        button.innerText = "ОБРАБОТКА…";
+        const message = document.getElementById("shop-catalog-message");
+        message.innerText = "";
+        try {
+            const response = await fetch("/api/shop", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${currentUser.site_token}`,
+                },
+                body: JSON.stringify(payload),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.error || "Покупка не выполнена");
+            if (result.user) currentUser = { ...currentUser, ...result.user };
+            if (result.gen) {
+                currentUser.gen_number = result.gen.number;
+                currentUser.gen_color = result.gen.color;
+            }
+            localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
+            message.innerText = result.message || "Покупка выполнена";
+            renderAuthHeroBanner();
+            renderShopView();
+            await fetchSyncData();
+        } catch (error) {
+            message.innerText = error.message || "Не удалось выполнить покупку";
+        } finally {
+            button.disabled = false;
+            button.innerHTML = `КУПИТЬ <span>↗</span>`;
+        }
+    }
+
+    async function spinCase() {
+        const button = document.getElementById("btn-open-case");
+        const message = document.getElementById("case-message");
+        if (!currentUser || !currentUser.site_token) {
+            document.getElementById("btn-open-login").click();
+            return;
+        }
+        if (!globalData || !globalData.bot_online) {
+            renderCaseView();
+            return;
+        }
+
+        button.disabled = true;
+        message.innerText = "Связываемся с ботом и проверяем баланс…";
+        try {
+            const response = await fetch("/api/cases/open", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${currentUser.site_token}`,
+                },
+                body: JSON.stringify({ request_id: createRequestId() }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.error || "Не удалось открыть кейс");
+
+            if (result.user) currentUser = { ...currentUser, ...result.user };
+            localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
+            message.innerText = result.message || "Рулетка запущена";
+            renderCaseView();
+            await animateCaseResult(result.skin);
+            await fetchSyncData();
+            document.getElementById("case-win-skin-name").innerText = result.skin.name;
+            document.getElementById("case-win-price").innerText = `Внутренняя оценка: ${formatStars(result.skin.price_usdf)} USDF`;
+            document.getElementById("case-win-modal").classList.add("active");
+        } catch (error) {
+            message.innerText = error.message || "Не удалось открыть кейс";
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function animateCaseResult(skin) {
+        const wrapper = document.getElementById("roulette-wrapper");
+        const track = document.getElementById("roulette-track");
+        const fillerNames = ["Mystery Drop", "GENY Relic", "Rare Skin", "Neon Item", "Case Token"];
+        const winningIndex = 38;
+        track.style.transition = "none";
+        track.style.transform = "translateX(0)";
+        track.innerHTML = Array.from({ length: 48 }, (_, index) => {
+            const name = index === winningIndex ? skin.name : fillerNames[index % fillerNames.length];
+            const winning = index === winningIndex ? " roulette-card-winning" : "";
+            return `<div class="roulette-card${winning}"><span>✦</span><strong>${escapeHtml(name)}</strong></div>`;
+        }).join("");
+        wrapper.style.display = "block";
+
+        return new Promise(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                const winningCard = track.children[winningIndex];
+                const offset = winningCard.offsetLeft + winningCard.offsetWidth / 2 - wrapper.clientWidth / 2;
+                track.style.transition = "transform 5.2s cubic-bezier(.08,.72,.08,1)";
+                track.style.transform = `translateX(-${Math.max(0, offset)}px)`;
+                window.setTimeout(resolve, 5600);
+            }));
+        });
     }
 
     // ================== LEADERBOARD ==================
@@ -646,6 +973,7 @@
     document.addEventListener("DOMContentLoaded", () => {
         // Initial auth check and hero banner render
         renderAuthHeroBanner();
+        renderActiveView();
 
         // Tab switching
         document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -653,13 +981,45 @@
                 document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
                 btn.classList.add("active");
                 currentTab = btn.dataset.tab;
-
-                document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
-                document.getElementById(`view-${currentTab}`).classList.add("active");
                 renderActiveView();
                 runTextScrambleAnimation(800);
             });
         });
+
+        document.querySelectorAll(".kreit-subnav-btn").forEach(button => {
+            button.addEventListener("click", () => {
+                document.querySelectorAll(".kreit-subnav-btn").forEach(item => item.classList.remove("active"));
+                button.classList.add("active");
+                currentKreitView = button.dataset.kreitView;
+                currentTab = "kreit";
+                document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item.dataset.tab === "kreit"));
+                renderActiveView();
+            });
+        });
+
+        document.querySelectorAll(".profile-login-button").forEach(button => {
+            button.addEventListener("click", () => {
+                const loginButton = document.getElementById("btn-open-login");
+                if (loginButton) loginButton.click();
+            });
+        });
+
+        document.getElementById("news-prev").addEventListener("click", () => {
+            if (!newsItems.length) return;
+            newsIndex = (newsIndex - 1 + newsItems.length) % newsItems.length;
+            renderNews();
+        });
+        document.getElementById("news-next").addEventListener("click", () => {
+            if (!newsItems.length) return;
+            newsIndex = (newsIndex + 1) % newsItems.length;
+            renderNews();
+        });
+
+        document.getElementById("shop-catalog").addEventListener("click", event => {
+            const button = event.target.closest(".product-buy-button");
+            if (button) submitShopPurchase(button);
+        });
+        document.getElementById("btn-open-case").addEventListener("click", spinCase);
 
         // Leaderboard filter pills
         document.querySelectorAll(".pill-filter").forEach(pill => {
@@ -776,7 +1136,7 @@
 
         if (loginBtn && loginModal) {
             loginBtn.addEventListener("click", () => {
-                if (currentUser) {
+                if (currentUser && currentUser.site_token) {
                     const hero = document.getElementById("auth-user-hero");
                     if (hero) hero.scrollIntoView({ behavior: "smooth", block: "start" });
                 } else {
@@ -849,7 +1209,7 @@
 
                     const result = await resp.json();
                     if (result.success && result.user) {
-                        currentUser = result.user;
+                        currentUser = { ...result.user, site_token: result.token || null };
                         try {
                             localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                         } catch (e) {}
@@ -914,7 +1274,7 @@
 
                     const result = await resp.json();
                     if (result.success && result.user) {
-                        currentUser = result.user;
+                    currentUser = { ...result.user, site_token: result.token || null };
                         try {
                             localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                         } catch (e) {}
@@ -1025,7 +1385,7 @@
                     if (resp && resp.ok) {
                         const result = await resp.json();
                         if (result.success && result.user) {
-                            currentUser = result.user;
+                            currentUser = { ...result.user, site_token: result.token || null };
                             try {
                                 localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                             } catch (e) {}
