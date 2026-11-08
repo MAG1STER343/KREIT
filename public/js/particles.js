@@ -1,6 +1,7 @@
 /**
- * KREIT · GENY NETWORK
- * Animated Frosted Particles & Dark-Blue Atmosphere Background
+ * KREIT · GENY NETWORK — MONO 3D Engine
+ * Черно-белая 3D-сцена: перспективная сетка-пол, объёмное поле частиц
+ * и летящие "потоки данных". Всё рисуется в оттенках серого на чистом чёрном.
  */
 
 (function () {
@@ -11,186 +12,263 @@
     const ctx = canvas.getContext("2d");
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
+    const DPR = Math.min(2, window.devicePixelRatio || 1);
 
-    let mouse = { x: width / 2, y: height / 2, targetX: width / 2, targetY: height / 2 };
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * DPR;
+        canvas.height = height * DPR;
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
 
-    window.addEventListener("resize", () => {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
-        initParticles();
-    });
+    // Камера и мышь (мягкий параллакс поворачивает сцену)
+    const camera = { rx: -0.32, ry: 0, targetRx: -0.32, targetRy: 0, fov: 420 };
+    const mouse = { x: 0, y: 0 };
 
     window.addEventListener("mousemove", (e) => {
-        mouse.targetX = e.clientX;
-        mouse.targetY = e.clientY;
+        mouse.x = (e.clientX / width) * 2 - 1;
+        mouse.y = (e.clientY / height) * 2 - 1;
     });
 
-    // Ambient floating light orbs (silky soft gradients in background)
-    const orbs = [
-        { x: width * 0.2, y: height * 0.3, vx: 0.15, vy: 0.2, r: 420, color: "rgba(20, 60, 130, 0.45)" },
-        { x: width * 0.8, y: height * 0.2, vx: -0.2, vy: 0.18, r: 480, color: "rgba(25, 80, 165, 0.4)" },
-        { x: width * 0.5, y: height * 0.7, vx: 0.18, vy: -0.15, r: 520, color: "rgba(15, 45, 110, 0.5)" },
-        { x: width * 0.85, y: height * 0.85, vx: -0.12, vy: -0.22, r: 400, color: "rgba(30, 95, 185, 0.35)" },
-    ];
+    // ============ 3D ПЕРСПЕКТИВНАЯ ПРОЕКЦИЯ ============
+    function project(x, y, z) {
+        // Вращение вокруг осей X и Y (параллакс от мыши)
+        const cosY = Math.cos(camera.ry);
+        const sinY = Math.sin(camera.ry);
+        let x1 = x * cosY - z * sinY;
+        let z1 = x * sinY + z * cosY;
 
-    // Multi-layer frosted glowing particles
+        const cosX = Math.cos(camera.rx);
+        let y1 = y * cosX - z1 * Math.sin(camera.rx);
+        let z2 = y * Math.sin(camera.rx) + z1 * cosX;
+
+        const depth = z2 + 900; // расстояние до камеры
+        if (depth < 40) return null; // за камерой
+        const scale = camera.fov / depth;
+        return {
+            x: width / 2 + x1 * scale,
+            y: height / 2 + y1 * scale + height * 0.28,
+            scale: scale,
+            depth: depth
+        };
+    }
+
+    // ============ БЕСКОНЕЧНАЯ СЕТКА-ПОЛ ============
+    const GRID = {
+        spacing: 110,      // расстояние между линиями
+        lines: 26,         // количество линий вперёд
+        sideLines: 18,     // линий в стороны
+        speed: 0.55        // скорость движения к камере
+    };
+    let gridOffset = 0;
+
+    function drawGrid(time) {
+        const half = ((GRID.sideLines - 1) / 2) * GRID.spacing;
+        gridOffset = (gridOffset + GRID.speed) % GRID.spacing;
+
+        // Линии, уходящие в перспективу (вдоль оси Z)
+        for (let i = -half; i <= half; i += GRID.spacing) {
+            ctx.beginPath();
+            let started = false;
+            for (let j = 0; j <= GRID.lines; j++) {
+                const z = j * GRID.spacing - gridOffset;
+                const p = project(i, 300, z - 200);
+                if (p) {
+                    const alpha = Math.max(0, 0.22 * (1 - j / GRID.lines));
+                    if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+                    else ctx.lineTo(p.x, p.y);
+                    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+                }
+            }
+            if (started) {
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
+
+        // Поперечные линии (движутся к зрителю)
+        for (let j = 0; j <= GRID.lines; j++) {
+            const z = j * GRID.spacing - gridOffset - 200;
+            ctx.beginPath();
+            let started = false;
+            let firstP = null;
+            for (let i = -half; i <= half; i += GRID.spacing) {
+                const p = project(i, 300, z);
+                if (p) {
+                    if (!started) { ctx.moveTo(p.x, p.y); started = true; firstP = p; }
+                    else ctx.lineTo(p.x, p.y);
+                }
+            }
+            if (started && firstP) {
+                const alpha = Math.max(0, 0.16 * (1 - (z + 200) / (GRID.lines * GRID.spacing)));
+                ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
+
+        // Горизонт: тонкая светящаяся белая линия
+        const hz1 = project(-half, 300, GRID.lines * GRID.spacing - 200);
+        const hz2 = project(half, 300, GRID.lines * GRID.spacing - 200);
+        if (hz1 && hz2) {
+            const grad = ctx.createLinearGradient(hz1.x, hz1.y, hz2.x, hz2.y);
+            grad.addColorStop(0, "rgba(255,255,255,0)");
+            grad.addColorStop(0.5, "rgba(255,255,255,0.55)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(hz1.x, hz1.y);
+            ctx.lineTo(hz2.x, hz2.y);
+            ctx.stroke();
+        }
+    }
+
+    // ============ ОБЪЁМНОЕ ПОЛЕ ЧАСТИЦ ============
     let particles = [];
-
     function initParticles() {
         particles = [];
-        const count = Math.min(110, Math.floor((width * height) / 12000));
-
+        const count = Math.min(160, Math.floor((width * height) / 9000));
         for (let i = 0; i < count; i++) {
-            const layer = Math.random();
-            let size, alpha, blur, speedY, speedX, floatRange;
-
-            if (layer < 0.25) {
-                // Layer 1: Large out-of-focus frosted bokeh orbs (far background)
-                size = Math.random() * 26 + 18;
-                alpha = Math.random() * 0.08 + 0.03;
-                blur = 18;
-                speedY = -(Math.random() * 0.25 + 0.1);
-                speedX = (Math.random() - 0.5) * 0.2;
-                floatRange = 40;
-            } else if (layer < 0.65) {
-                // Layer 2: Medium glowing frosted particles (midground)
-                size = Math.random() * 8 + 6;
-                alpha = Math.random() * 0.35 + 0.15;
-                blur = 8;
-                speedY = -(Math.random() * 0.5 + 0.25);
-                speedX = (Math.random() - 0.5) * 0.35;
-                floatRange = 25;
-            } else {
-                // Layer 3: Sharp glowing floating white motes (foreground)
-                size = Math.random() * 3 + 1.5;
-                alpha = Math.random() * 0.6 + 0.35;
-                blur = 2;
-                speedY = -(Math.random() * 0.8 + 0.4);
-                speedX = (Math.random() - 0.5) * 0.5;
-                floatRange = 15;
-            }
-
             particles.push({
-                x: Math.random() * width,
-                y: Math.random() * height,
-                baseX: 0,
-                size: size,
-                alpha: alpha,
-                baseAlpha: alpha,
-                blur: blur,
-                speedY: speedY,
-                speedX: speedX,
-                pulseSpeed: Math.random() * 0.03 + 0.01,
-                pulseOffset: Math.random() * Math.PI * 2,
-                floatOffset: Math.random() * Math.PI * 2,
-                floatSpeed: Math.random() * 0.02 + 0.005,
-                floatRange: floatRange,
+                x: (Math.random() - 0.5) * 2400,
+                y: (Math.random() - 0.5) * 1500,
+                z: Math.random() * 2600,
+                size: Math.random() * 2.2 + 0.7,
+                baseAlpha: Math.random() * 0.6 + 0.25,
+                speed: Math.random() * 3 + 1.2,
+                drift: (Math.random() - 0.5) * 0.6,
+                pulse: Math.random() * Math.PI * 2,
+                pulseSpeed: Math.random() * 2 + 1
             });
         }
     }
-
     initParticles();
+    window.addEventListener("resize", initParticles);
 
-    function drawBackground() {
-        // 1. Ultra Dark Pitch-Black Base Gradient
-        const grad = ctx.createLinearGradient(0, 0, width, height);
-        grad.addColorStop(0, "#000000");
-        grad.addColorStop(0.5, "#030712");
-        grad.addColorStop(1, "#050b18");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
+    function drawParticles(time) {
+        for (const p of particles) {
+            p.z -= p.speed;
+            p.x += p.drift;
+            if (p.z < 20) { // перезапуск в глубину
+                p.z = 2600;
+                p.x = (Math.random() - 0.5) * 2400;
+                p.y = (Math.random() - 0.5) * 1500;
+            }
+            const pr = project(p.x, p.y, p.z);
+            if (!pr) continue;
 
-        // 2. Soft moving ambient light orbs (ultra-subtle)
-        for (const orb of orbs) {
-            orb.x += orb.vx;
-            orb.y += orb.vy;
+            const twinkle = 0.7 + 0.3 * Math.sin(time * p.pulseSpeed + p.pulse);
+            const alpha = Math.min(1, p.baseAlpha * twinkle * pr.scale * 2.2);
+            const r = Math.max(0.4, p.size * pr.scale);
 
-            if (orb.x < -100 || orb.x > width + 100) orb.vx *= -1;
-            if (orb.y < -100 || orb.y > height + 100) orb.vy *= -1;
-
-            const radial = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.r);
-            radial.addColorStop(0, orb.color);
-            radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = radial;
             ctx.beginPath();
-            ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+            ctx.arc(pr.x, pr.y, r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${alpha})`;
             ctx.fill();
-        }
 
-        // 3. Subtle interactive mouse glow
-        mouse.x += (mouse.targetX - mouse.x) * 0.05;
-        mouse.y += (mouse.targetY - mouse.y) * 0.05;
-        const mouseGlow = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 350);
-        mouseGlow.addColorStop(0, "rgba(25, 75, 160, 0.12)");
-        mouseGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = mouseGlow;
-        ctx.beginPath();
-        ctx.arc(mouse.x, mouse.y, 350, 0, Math.PI * 2);
-        ctx.fill();
+            // мягкое свечение для крупных ближних частиц
+            if (pr.scale > 0.5 && r > 1.6) {
+                const glow = ctx.createRadialGradient(pr.x, pr.y, 0, pr.x, pr.y, r * 5);
+                glow.addColorStop(0, `rgba(255,255,255,${alpha * 0.35})`);
+                glow.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(pr.x, pr.y, r * 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
     }
 
-    function renderParticles() {
+    // ============ ПОТОКИ ДАННЫХ (вертикальные белые трассы) ============
+    const streams = [];
+    function initStreams() {
+        streams.length = 0;
+        const count = Math.min(14, Math.floor(width / 110));
+        for (let i = 0; i < count; i++) {
+            streams.push({
+                x: (Math.random() - 0.5) * 2200,
+                y: 260 + Math.random() * 120,
+                z: 300 + Math.random() * 1800,
+                len: 90 + Math.random() * 160,
+                speed: 6 + Math.random() * 9,
+                alpha: Math.random() * 0.30 + 0.12
+            });
+        }
+    }
+    initStreams();
+    window.addEventListener("resize", initStreams);
+
+    function drawStreams() {
+        for (const s of streams) {
+            s.y -= s.speed;
+            if (s.y < -500) {
+                s.y = 300;
+                s.x = (Math.random() - 0.5) * 2200;
+                s.z = 300 + Math.random() * 1800;
+            }
+            const p1 = project(s.x, s.y, s.z);
+            const p2 = project(s.x, s.y + s.len, s.z);
+            if (!p1 || !p2) continue;
+            const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+            grad.addColorStop(0, `rgba(255,255,255,${s.alpha * p1.scale})`);
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = Math.max(0.5, 1.4 * p1.scale);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+        }
+    }
+
+    // ============ СВЕТ У КУРСОРА (монохромный прожектор) ============
+    function drawMouseGlow() {
+        const mx = width / 2 + mouse.x * width * 0.18;
+        const my = height / 2 + mouse.y * height * 0.12;
+        const glow = ctx.createRadialGradient(mx, my, 0, mx, my, 420);
+        glow.addColorStop(0, "rgba(255,255,255,0.05)");
+        glow.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    function drawVignette() {
+        const v = ctx.createRadialGradient(
+            width / 2, height / 2, Math.min(width, height) * 0.4,
+            width / 2, height / 2, Math.max(width, height) * 0.8
+        );
+        v.addColorStop(0, "rgba(0,0,0,0)");
+        v.addColorStop(1, "rgba(0,0,0,0.7)");
+        ctx.fillStyle = v;
+        ctx.fillRect(0, 0, width, height);
+    }
+
+    // ============ ГЛАВНЫЙ ЦИКЛ ============
+    function animate() {
         const time = Date.now() * 0.001;
 
-        for (const p of particles) {
-            // Natural drifting movement
-            p.y += p.speedY;
-            p.x += p.speedX + Math.sin(time * p.floatSpeed * 50 + p.floatOffset) * 0.35;
+        // Плавный поворот сцены за мышью
+        camera.targetRy = mouse.x * 0.10;
+        camera.targetRx = -0.32 - mouse.y * 0.05;
+        camera.ry += (camera.targetRy - camera.ry) * 0.04;
+        camera.rx += (camera.targetRx - camera.rx) * 0.04;
 
-            // Pulsing light
-            p.alpha = p.baseAlpha * (0.8 + 0.3 * Math.sin(time * p.pulseSpeed * 80 + p.pulseOffset));
-
-            // Wrap around edges
-            if (p.y < -p.size * 2) {
-                p.y = height + p.size * 2;
-                p.x = Math.random() * width;
-            }
-            if (p.x < -p.size * 2) p.x = width + p.size * 2;
-            if (p.x > width + p.size * 2) p.x = -p.size * 2;
-
-            // Render frosted particle
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-
-            if (p.blur > 4) {
-                // Frosted bokeh orb
-                const radGrad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
-                radGrad.addColorStop(0, `rgba(255, 255, 255, ${p.alpha * 1.4})`);
-                radGrad.addColorStop(0.4, `rgba(220, 240, 255, ${p.alpha * 0.8})`);
-                radGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-                ctx.fillStyle = radGrad;
-            } else {
-                // Crisp floating core
-                ctx.shadowColor = "rgba(220, 245, 255, 0.9)";
-                ctx.shadowBlur = 10;
-                ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
-            }
-
-            ctx.fill();
-            ctx.restore();
-        }
-
-        // 4. Cinematic frosted glass vignette overlay
-        const vignette = ctx.createRadialGradient(
-            width / 2,
-            height / 2,
-            Math.min(width, height) * 0.45,
-            width / 2,
-            height / 2,
-            Math.max(width, height) * 0.85
-        );
-        vignette.addColorStop(0, "rgba(4, 10, 24, 0)");
-        vignette.addColorStop(1, "rgba(2, 6, 16, 0.65)");
-        ctx.fillStyle = vignette;
+        ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, width, height);
-    }
 
-    function animate() {
-        drawBackground();
-        renderParticles();
+        drawMouseGlow();
+        drawGrid(time);
+        drawStreams();
+        drawParticles(time);
+        drawVignette();
+
         requestAnimationFrame(animate);
     }
-
     animate();
 })();

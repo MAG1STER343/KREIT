@@ -14,9 +14,11 @@
         <!-- Header -->
         <header class="header-box">
             <div class="brand-wrapper">
-                <div class="brand-icon">🧬</div>
+                <div class="brand-icon-box">
+                    <img id="brand-server-icon" src="/assets/server_icon.png" class="brand-server-icon" alt="Server Icon" onerror="this.src='/assets/emojis/btn_gen.png'">
+                </div>
                 <div>
-                    <h1 class="brand-title">KREIT · GENY</h1>
+                    <h1 class="brand-title" id="brand-title">KREIT · GENY</h1>
                     <div class="brand-sub">ОФИЦИАЛЬНЫЙ ВЕБ-ПОРТАЛ СООБЩЕСТВА</div>
                 </div>
             </div>
@@ -38,15 +40,42 @@
             </div>
         </header>
 
+        <section class="portal-hero">
+            <div class="portal-hero-copy">
+                <span class="portal-eyebrow">GENY NETWORK · DIGITAL UNIVERSE</span>
+                <h2 class="portal-heading">ТВОЙ GEN.<br><span>ТВОЯ ИСТОРИЯ.</span></h2>
+                <p>Официальный портал сообщества: профили участников, коллекция GEN, магазин предметов и кейсы — всё связано с Discord-ботом.</p>
+            </div>
+            <div class="portal-orbit" aria-hidden="true">
+                <div class="orbit-ring orbit-ring-one"></div>
+                <div class="orbit-ring orbit-ring-two"></div>
+                <div class="cube-scene">
+                    <div class="cube-face cube-front">K</div>
+                    <div class="cube-face cube-back">GEN</div>
+                    <div class="cube-face cube-right">NET</div>
+                    <div class="cube-face cube-left">WORK</div>
+                    <div class="cube-face cube-top">K</div>
+                    <div class="cube-face cube-bottom">GENY</div>
+                </div>
+                <div class="orbit-chip orbit-chip-one">GEN</div>
+                <div class="orbit-chip orbit-chip-two">NETWORK</div>
+            </div>
+        </section>
+
         <!-- TOP AUTHORIZED USER HERO PROFILE BANNER (СВЕРХУ ПРИ ВХОДЕ) -->
         <section id="auth-user-hero" class="auth-hero-banner" style="display: none;">
             <div class="auth-hero-container">
-                <!-- Top Big GEN Bar -->
+                <!-- Top Big GEN Bar with Hover Enlargement & Glitching Replace Button -->
                 <div class="auth-hero-header">
-                    <div class="auth-hero-gen-big" id="auth-hero-gen-big">GEN 0.00000</div>
+                    <div class="auth-hero-gen-interactive" id="hero-gen-interactive">
+                        <div class="auth-hero-gen-big" id="auth-hero-gen-big">GEN 0.00000</div>
+                        <button id="btn-gen-replace" class="btn-gen-replace" title="Нажмите, чтобы заменить свой GEN на бирже">
+                            <span class="glitch-text" id="glitch-replace-text" data-text="ЗАМЕНА ?">ЗАМЕНА ?</span>
+                        </button>
+                    </div>
                     <div class="auth-hero-status-tag">
                         <span class="pulse-dot active-green"></span>
-                        <span class="auth-tag-text">АВТОРИЗОВАННЫЙ ПРОФИЛЬ</span>
+                        <span class="auth-tag-text">АВТОРИЗОВАН</span>
                     </div>
                     <button id="auth-hero-logout" class="auth-logout-btn" title="Выйти из аккаунта">ВЫЙТИ 🚪</button>
                 </div>
@@ -66,29 +95,29 @@
                         </div>
                     </div>
 
-                    <!-- Right: Metrics Grid -->
+                    <!-- Right: Metrics Grid with Interactive Hover Tooltips -->
                     <div class="auth-hero-stats">
-                        <div class="hero-stat-box">
-                            <div class="hero-stat-label">БАЛАНС G.COIN</div>
+                        <div class="hero-stat-box" data-tooltip="💰 G.COIN: Начисляются за актив в чате и минуты в войс-каналах. Используются для открытия кейсов, улучшений и покупок на бирже.">
+                            <div class="hero-stat-label">БАЛАНС G.COIN ℹ️</div>
                             <div class="hero-stat-val val-coins" id="auth-hero-coins">0</div>
                         </div>
-                        <div class="hero-stat-box">
-                            <div class="hero-stat-label">БАЛАНС STARS</div>
+                        <div class="hero-stat-box" data-tooltip="⭐ STARS: Премиальная валюта сообщества. 1 STARS = 20 G.COIN. Служит для покупки эксклюзивных подарков и редких расцветок GEN.">
+                            <div class="hero-stat-label">БАЛАНС STARS ℹ️</div>
                             <div class="hero-stat-val val-stars" id="auth-hero-stars">0.0 ⭐</div>
                         </div>
-                        <div class="hero-stat-box">
-                            <div class="hero-stat-label">ВОЙС-ОНЛАЙН</div>
+                        <div class="hero-stat-box" data-tooltip="🎤 ВОЙС-ОНЛАЙН: Суммарное время в голосовых каналах. Проводите от 2 часов ежедневно в войсе, чтобы не сбросить серию активности!">
+                            <div class="hero-stat-label">ВОЙС-ОНЛАЙН ℹ️</div>
                             <div class="hero-stat-val val-voice" id="auth-hero-voice">0 ч 0 мин</div>
                         </div>
-                        <div class="hero-stat-box">
-                            <div class="hero-stat-label">ФАКТОР ДОВЕРИЯ</div>
+                        <div class="hero-stat-box" data-tooltip="🛡️ ФАКТОР ДОВЕРИЯ (0-120): Главный множитель репутации. Зелёный щит (50-120) гарантирует максимальные награды за все действия на сервере.">
+                            <div class="hero-stat-label">ФАКТОР ДОВЕРИЯ ℹ️</div>
                             <div class="hero-stat-val val-factor" id="auth-hero-factor">
                                 <img id="auth-hero-shield" class="hero-shield-icon" src="/assets/emojis/shield_green.png">
                                 <span id="auth-hero-factor-num">60.0 / 120</span>
                             </div>
                         </div>
-                        <div class="hero-stat-box">
-                            <div class="hero-stat-label">УРОВЕНЬ & СТРИК</div>
+                        <div class="hero-stat-box" data-tooltip="🔥 УРОВЕНЬ & СТРИК: Уровень аккаунта растет с активностью. Стрик показывает количество непрерывных дней с войс-активностью.">
+                            <div class="hero-stat-label">УРОВЕНЬ & СТРИК ℹ️</div>
                             <div class="hero-stat-val val-lvl" id="auth-hero-level">LVL 1 • 🔥 0 дн.</div>
                         </div>
                     </div>
@@ -118,13 +147,35 @@
 
         <!-- Navigation Tabs -->
         <div class="tab-box-wrapper">
-            <button class="tab-btn active" data-tab="leaderboard">ТОП ЛИДЕРОВ</button>
-            <button class="tab-btn" data-tab="users">ПОЛЬЗОВАТЕЛИ & GEN</button>
-            <button class="tab-btn" data-tab="market">БИРЖА BOURSE</button>
+            <button class="tab-btn active" data-tab="kreit">KREIT</button>
+            <button class="tab-btn" data-tab="profile">PROFILE</button>
+            <button class="tab-btn" data-tab="shop">SHOP</button>
+            <button class="tab-btn" data-tab="case">CASE</button>
+        </div>
+
+        <div id="kreit-subnav" class="kreit-subnav">
+            <button class="kreit-subnav-btn active" data-kreit-view="leaderboard">ЛИДЕРЫ</button>
+            <button class="kreit-subnav-btn" data-kreit-view="users">УЧАСТНИКИ & GEN</button>
+            <button class="kreit-subnav-btn" data-kreit-view="market">BOURSE</button>
         </div>
 
         <!-- TAB 1: LEADERBOARDS -->
         <main id="view-leaderboard" class="view-section active">
+            <section class="news-panel section-panel">
+                <div class="news-panel-heading">
+                    <div>
+                        <div class="panel-header-title">TRANSMISSION · DISCORD NEWS</div>
+                        <h2>Последние новости сети</h2>
+                    </div>
+                    <div class="news-controls">
+                        <button type="button" class="news-arrow" id="news-prev" aria-label="Предыдущая новость">←</button>
+                        <span id="news-counter">— / —</span>
+                        <button type="button" class="news-arrow" id="news-next" aria-label="Следующая новость">→</button>
+                    </div>
+                </div>
+                <div id="news-content" class="news-content">Подключаемся к каналу новостей…</div>
+            </section>
+
             <!-- Filter Pills -->
             <div class="leader-filters">
                 <button class="pill-filter active" data-filter="coins">ПО G.COIN</button>
@@ -199,11 +250,127 @@
         <!-- TAB 3: MARKET -->
         <section id="view-market" class="view-section">
             <div class="section-panel">
-                <div class="panel-header-title">АКТИВНЫЕ ЛОТЫ НА БИРЖЕ BOURSE</div>
-                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; font-family: var(--font-mono);">
-                    Лоты со скинами и GEN-номерами, выставленные игроками на сервере GENN BOT в реальном времени
-                </p>
-                <div id="market-lots-grid" class="users-grid"></div>
+                <div class="panel-header-title">БИРЖА BOURSE · КАТАЛОГ 10 ЛОТОВ GEN</div>
+                
+                <!-- Bot Status Guard Banner for Market -->
+                <div id="market-bot-alert" class="market-bot-alert">
+                    <span class="alert-icon">⚠️</span>
+                    <span id="market-bot-alert-text">Проверка статуса подключения бота...</span>
+                </div>
+
+                <div id="market-lots-grid" class="market-grid-container"></div>
+            </div>
+        </section>
+
+        <section id="view-profile" class="view-section">
+            <div id="profile-guest-lock" class="section-panel shop-locked-card" style="display: none;">
+                <div class="lock-big-icon">◈</div>
+                <h2 class="lock-title">PROFILE · ВХОД</h2>
+                <p class="lock-desc">Войдите, чтобы просмотреть подробную статистику и инвентарь своего аккаунта.</p>
+                <button type="button" class="cyber-btn-submit profile-login-button"><span>ВОЙТИ В СИСТЕМУ</span><span class="btn-arrow">→</span></button>
+            </div>
+            <div id="profile-auth-content" style="display: none;">
+                <div class="section-panel">
+                    <div class="panel-header-title">IDENTITY · ПОЛНАЯ ИНФОРМАЦИЯ ОБ УЧАСТНИКЕ</div>
+                    <div id="profile-details-grid" class="profile-details-grid"></div>
+                </div>
+                <div class="section-panel">
+                    <div class="panel-header-title">INVENTORY · МОЯ КОЛЛЕКЦИЯ</div>
+                    <div class="inventory-sub-header">РОЛИ DISCORD</div>
+                    <div id="profile-roles" class="inventory-items-grid"></div>
+                    <div class="inventory-sub-header">ПОДАРКИ</div>
+                    <div id="profile-presents" class="inventory-items-grid"></div>
+                    <div class="inventory-sub-header">СКИНЫ ИЗ КЕЙСОВ</div>
+                    <div id="profile-skins" class="inventory-items-grid"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-shop" class="view-section">
+            <div id="shop-guest-lock" class="section-panel shop-locked-card" style="display: none;">
+                <div class="lock-big-icon">🔒</div>
+                <h2 class="lock-title">SHOP · ВХОД</h2>
+                <p class="lock-desc">Для покупок войдите в систему. Списания и выдача выполняются только Discord-ботом.</p>
+                <button type="button" class="cyber-btn-submit profile-login-button">
+                    <span>🔑 ВОЙТИ В СИСТЕМУ</span>
+                    <span class="btn-arrow">→</span>
+                </button>
+            </div>
+
+            <div id="shop-offline-lock" class="section-panel shop-locked-card" style="display: none;">
+                <div class="lock-big-icon">🔒</div>
+                <h2 class="lock-title">МАГАЗИН ВРЕМЕННО ЗАКРЫТ</h2>
+                <p class="lock-desc">Discord-бот офлайн. Каталог и покупки откроются после подключения бота.</p>
+            </div>
+
+            <div id="shop-auth-content" style="display: none;">
+                <div class="section-panel">
+                    <div class="shop-heading-row">
+                        <div>
+                            <div class="panel-header-title">LIVE CATALOG · ВАЛЮТА НА ВЫБОР</div>
+                            <h2 class="shop-section-title">Покупки через Discord-бота</h2>
+                        </div>
+                        <div class="shop-balance-chip">
+                            <span id="shop-balance-coins">— G.COIN</span>
+                            <span id="shop-balance-stars">— STARS</span>
+                        </div>
+                    </div>
+                    <p id="shop-catalog-message" class="shop-catalog-message">Загружаем каталог бота…</p>
+                </div>
+
+                <div id="shop-catalog">
+                    <section class="section-panel store-section">
+                        <div class="panel-header-title">🧬 GEN · РЕДКОСТЬ И ЦЕНА ИЗ КОНФИГУРАЦИИ БОТА</div>
+                        <div id="shop-gen-grid" class="store-grid"></div>
+                    </section>
+                    <section class="section-panel store-section">
+                        <div class="panel-header-title">◈ ROLES · C / B+ / A+</div>
+                        <div class="role-store-note">Роль выдаётся на сервере Discord. Курс: 20 G.COIN = 1 STARS.</div>
+                        <div id="shop-role-grid" class="store-grid"></div>
+                    </section>
+                    <section class="section-panel store-section">
+                        <div class="panel-header-title">🎁 PRESENT · КАТАЛОГ ИЗ БОТА</div>
+                        <div id="shop-present-grid" class="store-grid"></div>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-case" class="view-section">
+            <div id="case-guest-lock" class="section-panel shop-locked-card" style="display: none;">
+                <div class="lock-big-icon">🔒</div>
+                <h2 class="lock-title">CASE · ВХОД</h2>
+                <p class="lock-desc">Войдите, чтобы открыть кейс и получить выигрыш в инвентарь.</p>
+                <button type="button" class="cyber-btn-submit profile-login-button"><span>ВОЙТИ В СИСТЕМУ</span><span class="btn-arrow">→</span></button>
+            </div>
+            <div id="case-offline-lock" class="section-panel shop-locked-card" style="display: none;">
+                <div class="lock-big-icon">🔒</div>
+                <h2 class="lock-title">РУЛЕТКА ЗАКРЫТА</h2>
+                <p class="lock-desc">Кейс можно открыть только при активном Discord-боте. Попытка не спишет средства, пока бот офлайн.</p>
+            </div>
+            <div id="case-auth-content" style="display: none;">
+                <section class="section-panel case-showcase">
+                    <div class="case-showcase-copy">
+                        <span class="portal-eyebrow">GENESIS DROP · LIVE</span>
+                        <h2>GENESIS CASE</h2>
+                        <p>Запусти рулетку и получи скин в свой Discord-инвентарь. Результат выбирает бот, а не браузер.</p>
+                        <div class="case-price-tag">100 G.COIN <span>или</span> 1 кейс из инвентаря</div>
+                        <div class="case-balance-badge">
+                            <span>Кейсы: <strong id="case-user-count">0</strong></span>
+                            <span>Баланс: <strong id="case-user-coins">0 G.COIN</strong></span>
+                        </div>
+                        <button type="button" id="btn-open-case" class="case-open-btn">⚡ ЗАПУСТИТЬ РУЛЕТКУ</button>
+                        <p id="case-message" class="shop-catalog-message" aria-live="polite"></p>
+                    </div>
+                    <div class="case-art-panel">
+                        <img src="/assets/case_briefcase.png" class="case-big-img" alt="GENESIS Case" onerror="this.style.display='none'">
+                        <div class="case-art-glow"></div>
+                    </div>
+                </section>
+                <div id="roulette-wrapper" class="roulette-box" style="display: none;">
+                    <div class="roulette-center-needle"></div>
+                    <div id="roulette-track" class="roulette-track"></div>
+                </div>
             </div>
         </section>
     </div>
@@ -224,18 +391,18 @@
 
             <!-- Balances -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-                <div style="background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px;">
+                <div style="background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 16px;">
                     <div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">БАЛАНС G.COIN</div>
-                    <div id="modal-coins" style="font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: #64dcff;">—</div>
+                    <div id="modal-coins" style="font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: #ffffff;">—</div>
                 </div>
-                <div style="background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px;">
+                <div style="background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 16px;">
                     <div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">БАЛАНС STARS</div>
-                    <div id="modal-stars" style="font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: #ffd700;">—</div>
+                    <div id="modal-stars" style="font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: #ffffff;">—</div>
                 </div>
             </div>
 
             <!-- Trust Factor -->
-            <div style="background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 16px; margin-bottom: 20px;">
+            <div style="background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 16px; margin-bottom: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <img id="modal-factor-shield" src="/assets/emojis/shield_green.png" style="width: 24px; height: 24px;">
@@ -253,18 +420,18 @@
 
             <!-- Activity Stats -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-                <div style="background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px;">
+                <div style="background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 16px;">
                     <div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">ВОЙС ОНЛАЙН</div>
                     <div id="modal-voice" style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: #ffffff;">—</div>
                 </div>
-                <div style="background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px;">
+                <div style="background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 16px;">
                     <div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">СООБЩЕНИЙ</div>
                     <div id="modal-messages" style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: #ffffff;">—</div>
                 </div>
             </div>
 
             <!-- Level -->
-            <div style="margin-bottom: 20px; background: #000000; border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px;">
+            <div style="margin-bottom: 20px; background: #000000; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 16px;">
                 <div style="font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">УРОВЕНЬ АККАУНТА</div>
                 <div id="modal-level" style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: #ffffff;">—</div>
             </div>
@@ -277,21 +444,39 @@
         </div>
     </div>
 
+    <!-- Case Win Modal -->
+    <div id="case-win-modal" class="modal-overlay">
+        <div class="modal-card case-win-card">
+            <button class="modal-close" onclick="document.getElementById('case-win-modal').classList.remove('active')">&times;</button>
+            <div class="case-win-icon">🎉</div>
+            <h2 class="case-win-title">ВЫИГРАН С К И Н !</h2>
+            <div id="case-win-skin-name" class="case-win-skin">AWP | Acheron</div>
+            <div id="case-win-price" class="case-win-price">Стоимость: ⭐ 38.4 USDF</div>
+            <p style="color: var(--text-secondary); font-size: 13px; margin: 14px 0 20px;">
+                Предмет успешно добавлен в ваш профиль и инвентарь!
+            </p>
+            <button type="button" class="cyber-btn-submit" onclick="document.getElementById('case-win-modal').classList.remove('active')">
+                <span>ЗАБРАТЬ В ИНВЕНТАРЬ</span>
+            </button>
+        </div>
+    </div>
+
     <!-- LOGIN MODAL (АВТОРИЗАЦИЯ НА САЙТЕ) -->
     <div id="login-modal" class="modal-overlay">
         <div class="modal-card login-modal-card">
             <button class="modal-close" id="btn-close-login">&times;</button>
             <div class="login-modal-header">
-                <div class="brand-icon" style="margin: 0 auto 14px; width: 48px; height: 48px; font-size: 24px;">🔐</div>
+                <div class="brand-icon-box" style="margin: 0 auto 14px; width: 48px; height: 48px;">
+                    <img src="/assets/server_icon.png" style="width: 100%; height: 100%; border-radius: 4px;" alt="Server">
+                </div>
                 <h2 class="login-modal-title">ВХОД В KREIT · GENY</h2>
-                <div class="login-modal-sub">Выберите удобный способ авторизации</div>
+                <div class="login-modal-sub">Выберите способ авторизации</div>
             </div>
 
-            <!-- Auth Mode Switcher -->
+            <!-- Clean Auth Mode Switcher -->
             <div class="login-tabs-bar">
-                <button type="button" class="login-tab-btn active" data-auth-tab="password">🔑 ПАРОЛЬ</button>
-                <button type="button" class="login-tab-btn" data-auth-tab="code">⚡ КОД /КОД</button>
-                <button type="button" class="login-tab-btn" data-auth-tab="discord">💬 DISCORD</button>
+                <button type="button" class="login-tab-btn active" data-auth-tab="password">🔑 ПАРОЛЬ GENY</button>
+                <button type="button" class="login-tab-btn" data-auth-tab="code">⚡ БЫСТРЫЙ КОД (/КОД)</button>
             </div>
 
             <!-- 1. Password Form -->
@@ -323,7 +508,7 @@
             <!-- 2. Quick Code Form -->
             <form id="quick-code-form" class="login-form auth-tab-content" data-auth-content="code" style="display: none;">
                 <div class="input-group">
-                    <label class="input-label" for="quick-code-input">6-ЗНАЧНЫЙ ОДНОРАЗОВЫЙ КОД</label>
+                    <label class="input-label" for="quick-code-input">6-ЗНАЧНЫЙ КОД ИЗ DISCORD</label>
                     <div class="input-wrapper">
                         <span class="input-prefix">⚡</span>
                         <input type="text" id="quick-code-input" class="cyber-input" placeholder="например: 482910" maxlength="6" pattern="[0-9]{6}" inputmode="numeric">
@@ -331,7 +516,7 @@
                 </div>
 
                 <div class="login-hint-panel">
-                    💡 <strong>Как получить код:</strong> Напишите боту в Discord команду <code>/код</code> (или <code>/code</code>) — он мгновенно пришлёт вам 6 цифр для моментального входа.
+                    💡 <strong>Как получить код:</strong> Введите в Discord команду <code>/код</code> (или <code>/code</code>) — бот моментально пришлёт вам 6 цифр для входа!
                 </div>
 
                 <div id="code-error-msg" class="login-error-box" style="display: none;"></div>
@@ -342,32 +527,8 @@
                 </button>
             </form>
 
-            <!-- 3. Discord Direct & OAuth Info Tab -->
-            <div class="auth-tab-content" data-auth-content="discord" style="display: none;">
-                <button type="button" id="btn-discord-oauth" class="discord-oauth-btn" style="width: 100%; margin-bottom: 14px;">
-                    <span class="discord-icon">💬</span>
-                    <span>ВОЙТИ ЧЕРЕЗ DISCORD OAUTH</span>
-                </button>
-
-                <div class="redirect-uri-box">
-                    <div class="uri-box-title">⚠️ Если Discord пишет «Некорректный OAuth2 redirect_uri»:</div>
-                    <div class="uri-box-text">
-                        Discord требует разрешить адрес сайта в панели разработчика.
-                    </div>
-                    <div class="uri-copy-row">
-                        <input type="text" id="uri-copy-input" class="uri-text-field" readonly>
-                        <button type="button" id="btn-copy-uri" class="uri-copy-btn">КОПИРОВАТЬ</button>
-                    </div>
-                    <div class="uri-instructions">
-                        1. Откройте <a href="https://discord.com/developers/applications/1524868127392010471/oauth2/general" target="_blank" class="cyber-link">Discord Developer Portal ↗</a><br>
-                        2. В блоке <strong>Redirects</strong> нажмите <strong>Add Redirect</strong> и вставьте скопированный адрес.<br>
-                        3. Нажмите <strong>Save Changes</strong> внизу страницы!
-                    </div>
-                </div>
-
-                <div class="login-modal-hint" style="margin-top: 14px;">
-                    ⚡ <strong>Или войдите без настроек:</strong> Введите в Discord команду <code>/сайт</code> или нажмите кнопку <code>[🌐 Войти на сайт KREIT]</code> в ЛС у бота — сайт откроется сразу авторизованным!
-                </div>
+            <div class="login-modal-hint" style="margin-top: 18px;">
+                ⚡ <strong>Авто-вход в 1 клик:</strong> Нажмите <code>[🌐 Войти на сайт KREIT]</code> в закреплённом сообщении в ЛС от бота или напишите <code>/сайт</code>. Сайт откроется уже с выполненным входом!
             </div>
         </div>
     </div>

@@ -33,12 +33,24 @@ app_state = {
 }
 
 
+def strip_private_fields(value):
+    if isinstance(value, dict):
+        return {
+            key: strip_private_fields(item)
+            for key, item in value.items()
+            if key != "gen_password"
+        }
+    if isinstance(value, list):
+        return [strip_private_fields(item) for item in value]
+    return value
+
+
 def load_cached_data() -> dict:
     """Загружает сохраненную последнюю базу данных с диска."""
     if CACHE_FILE.exists():
         try:
             with open(CACHE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
+                data = strip_private_fields(json.load(f))
                 data["bot_online"] = False
                 data["is_cached"] = True
                 return data
@@ -74,8 +86,9 @@ def save_cached_data(data: dict):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         # Атомарное сохранение через временный файл
         tmp_file = CACHE_FILE.with_suffix(".tmp")
+        safe_data = strip_private_fields(data)
         with open(tmp_file, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(safe_data, f, ensure_ascii=False, indent=2)
         tmp_file.replace(CACHE_FILE)
     except Exception as e:
         print(f"[CACHE] Ошибка записи кэша: {e}")
@@ -91,7 +104,7 @@ async def sync_worker():
             try:
                 async with session.get(BOT_API_URL) as resp:
                     if resp.status == 200:
-                        fresh_data = await resp.json()
+                        fresh_data = strip_private_fields(await resp.json())
                         fresh_data["bot_online"] = True
                         fresh_data["is_cached"] = False
                         fresh_data["last_sync"] = int(time.time())
@@ -130,8 +143,48 @@ async def sync_worker():
 def cors_headers(response: web.Response) -> web.Response:
     response.headers["Access-Control-Allow-Origin"] = "*"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     return response
+
+
+def bot_api_url(endpoint: str) -> str:
+    base_url = BOT_API_URL.rstrip("/")
+    for suffix in ("/api/sync", "/sync"):
+        if base_url.endswith(suffix):
+            base_url = base_url[:-len(suffix)]
+            break
+    return f"{base_url}/api/{endpoint.lstrip('/')}"
+
+
+async def proxy_bot_api(request, endpoint: str):
+    headers = {}
+    authorization = request.headers.get("Authorization")
+    if authorization:
+        headers["Authorization"] = authorization
+    if request.can_read_body:
+        headers["Content-Type"] = request.headers.get("Content-Type", "application/json")
+    try:
+        body = await request.read() if request.can_read_body else None
+        timeout = aiohttp.ClientTimeout(total=8)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.request(
+                request.method,
+                bot_api_url(endpoint),
+                data=body,
+                headers=headers,
+            ) as response:
+                response_body = await response.read()
+                return cors_headers(web.Response(
+                    body=response_body,
+                    status=response.status,
+                    content_type=response.headers.get("Content-Type", "application/json").split(";")[0],
+                ))
+    except Exception as e:
+        print(f"[BOT_API_PROXY] /api/{endpoint}: {e}")
+        return cors_headers(web.json_response(
+            {"success": False, "error": "Бот сейчас недоступен. Покупки закрыты."},
+            status=503,
+        ))
 
 
 async def handle_options(request):
@@ -216,108 +269,22 @@ async def api_user_detail(request):
 
 
 async def api_login(request):
-    """Авторизация пользователя по юзернейму + паролю GENY, либо по 6-значному быстрому коду (/код)."""
-    if request.method == "OPTIONS":
-        return cors_headers(web.Response(status=204))
+    """Авторизация возможна только через активный бот."""
+    return await proxy_bot_api(request, "login")
 
-    try:
-        body = await request.json()
-    except Exception:
-        return cors_headers(web.json_response({"success": False, "error": "Неверный формат запроса"}, status=400))
 
-    quick_code = str(body.get("quick_code", "")).strip()
-    matched_user = None
-    db_path = BASE_DIR.parent / "bot_database.db"
+async def api_shop(request):
+    """Каталог и покупки обрабатываются только активным Discord-ботом."""
+    return await proxy_bot_api(request, "shop")
 
-    # 1. Вход по быстрому одноразовому коду из Discord
-    if quick_code:
-        if db_path.exists():
-            try:
-                now = int(time.time())
-                async with aiosqlite.connect(str(db_path)) as conn:
-                    conn.row_factory = aiosqlite.Row
-                    async with conn.execute("SELECT user_id FROM quick_login_codes WHERE code = ? AND expires_at >= ?", (quick_code, now)) as cursor:
-                        row = await cursor.fetchone()
-                        if row:
-                            uid = row["user_id"]
-                            await conn.execute("DELETE FROM quick_login_codes WHERE code = ?", (quick_code,))
-                            await conn.commit()
-                            async with conn.execute("SELECT * FROM users WHERE user_id = ?", (uid,)) as u_cursor:
-                                u_row = await u_cursor.fetchone()
-                                if u_row:
-                                    matched_user = dict(u_row)
-            except Exception as e:
-                print(f"[LOGIN_QUICK_DB] {e}")
 
-        if not matched_user:
-            return cors_headers(web.json_response({
-                "success": False,
-                "error": "Неверный или устаревший код! Введите /код в Discord боте, чтобы получить новый 6-значный код."
-            }, status=401))
+async def api_case_open(request):
+    """Запрос на открытие кейса передаётся боту для проверки баланса и выдачи скина."""
+    return await proxy_bot_api(request, "cases/open")
 
-    # 2. Вход по Discord юзернейму и 4-значному паролю
-    else:
-        login_input = str(body.get("username", "")).strip().lower().lstrip("@")
-        password_input = str(body.get("password", "")).strip()
 
-        if not login_input:
-            return cors_headers(web.json_response({"success": False, "error": "Введите Discord юзернейм"}, status=400))
-
-        if not password_input:
-            return cors_headers(web.json_response({"success": False, "error": "Введите 4-значный пароль GENY"}, status=400))
-
-        if len(password_input) != 4 or not password_input.isdigit():
-            return cors_headers(web.json_response({"success": False, "error": "Пароль GENY должен состоять ровно из 4 цифр"}, status=400))
-
-        if db_path.exists():
-            try:
-                async with aiosqlite.connect(str(db_path)) as conn:
-                    conn.row_factory = aiosqlite.Row
-                    async with conn.execute("""
-                        SELECT * FROM users
-                        WHERE registered = 1 
-                          AND gen_password = ?
-                          AND (
-                              LOWER(discord_username) = ?
-                              OR LOWER(discord_display_name) = ?
-                              OR LOWER(COALESCE(site_username, '')) = ?
-                              OR CAST(user_id AS TEXT) = ?
-                          )
-                    """, (password_input, login_input, login_input, login_input, login_input)) as cursor:
-                        row = await cursor.fetchone()
-                        if row:
-                            matched_user = dict(row)
-            except Exception as e:
-                print(f"[LOGIN_DB] Ошибка запроса к БД: {e}")
-
-        if not matched_user:
-            cached_users = (app_state["live_data"] or load_cached_data()).get("users", [])
-            for u in cached_users:
-                u_pass = str(u.get("gen_password", "")).strip()
-                u_login = str(u.get("username", "")).lower().lstrip("@")
-                u_disp = str(u.get("display_name", "")).lower().lstrip("@")
-                u_site = str(u.get("site_username", "")).lower().lstrip("@")
-                u_disc = str(u.get("discord_username", "")).lower().lstrip("@")
-                u_id = str(u.get("user_id", ""))
-
-                if u_pass == password_input and (login_input in (u_login, u_disp, u_site, u_disc, u_id)):
-                    matched_user = dict(u)
-                    break
-
-        if not matched_user:
-            return cors_headers(web.json_response({
-                "success": False,
-                "error": "Неверный юзернейм или 4-значный пароль! Убедитесь, что вы создали пароль в Discord боте через команду /профиль -> GENY."
-            }, status=401))
-
-    matched_user.pop("gen_password", None)
-    token = f"kreit_{matched_user.get('user_id')}_{int(time.time())}"
-
-    return cors_headers(web.json_response({
-        "success": True,
-        "token": token,
-        "user": matched_user
-    }))
+async def api_news(request):
+    return await proxy_bot_api(request, "news")
 
 
 async def index_handler(request):
@@ -345,6 +312,10 @@ def init_app():
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/user/{id}", api_user_detail)
     app.router.add_post("/api/login", api_login)
+    app.router.add_get("/api/shop", api_shop)
+    app.router.add_post("/api/shop", api_shop)
+    app.router.add_get("/api/news", api_news)
+    app.router.add_post("/api/cases/open", api_case_open)
 
     # Статика
     if (PUBLIC_DIR / "css").exists():
