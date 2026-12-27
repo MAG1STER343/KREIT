@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-labelledby="title">
+  <title id="title">KREIT — Chrome Ice monogram</title>
+  <defs>
+    <linearGradient id="depth" x1="19" y1="25" x2="108" y2="119" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#bce9ff"/>
+      <stop offset=".32" stop-color="#6a9ecb"/>
+      <stop offset=".69" stop-color="#203d61"/>
+      <stop offset="1" stop-color="#c9f0ff"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="21" y1="8" x2="93" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fbfeff"/>
+      <stop offset=".17" stop-color="#a7cce8"/>
+      <stop offset=".35" stop-color="#f8fdff"/>
+      <stop offset=".53" stop-color="#d6efff"/>
+      <stop offset=".75" stop-color="#9ec5e7"/>
+      <stop offset=".88" stop-color="#f7fdff"/>
+      <stop offset="1" stop-color="#aecfea"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="19" y1="16" x2="40" y2="111" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#c6e9ff"/>
+      <stop offset=".62" stop-color="#f9feff"/>
+      <stop offset="1" stop-color="#7eb1d9"/>
+    </linearGradient>
+    <linearGradient id="upper" x1="109" y1="12" x2="55" y2="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".52" stop-color="#b5d8ee"/>
+      <stop offset="1" stop-color="#ecfaff"/>
+    </linearGradient>
+    <linearGradient id="lower" x1="56" y1="67" x2="114" y2="115" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7ea7cc"/>
+      <stop offset=".48" stop-color="#f3fbff"/>
+      <stop offset="1" stop-color="#b1d7f3"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="9" y1="22" x2="122" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset=".38" stop-color="#e8fbff"/>
+      <stop offset=".66" stop-color="#8ab9e1"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <clipPath id="face">
+      <path d="M7 116 37 24 62 7 49 54 101 15 123 9 68 65 119 110 89 107 48 80 35 104Z"/>
+    </clipPath>
+  </defs>
+  <!-- Cut crystal depth: a single continuous K, with sharp aerodynamic fins. -->
+  <path d="M7 116 37 24 62 7 49 54 101 15 123 9 68 65 119 110 89 107 48 80 35 104Z"
+        transform="translate(2 3)" fill="url(#depth)" stroke="#466d98" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M7 116 37 24 62 7 49 54 101 15 123 9 68 65 119 110 89 107 48 80 35 104Z"
+        fill="url(#ice)" stroke="url(#edge)" stroke-width="1.7" stroke-linejoin="round"/>
+  <g clip-path="url(#face)">
+    <!-- Facets are geometric, not transparent strokes on top of a flat glyph. -->
+    <path d="M7 116 37 24 62 7 36 87Z" fill="url(#blade)"/>
+    <path d="M36 87 62 7 49 54 48 80 35 104 7 116Z" fill="#7fa8ca" opacity=".28"/>
+    <path d="M49 54 101 15 123 9 68 65 58 66Z" fill="url(#upper)"/>
+    <path d="M58 66 68 65 119 110 89 107 48 80Z" fill="url(#lower)"/>
+    <path d="M123 9 68 65 119 110 94 93 58 66Z" fill="#effaff" opacity=".58"/>
+    <path d="M7 116 37 24 50 15 25 86Z" fill="#fff" opacity=".58"/>
+    <path d="M38 24 61 8 49 54 59 48" stroke="#f9feff" stroke-opacity=".77" stroke-width="1.25" stroke-linecap="square"/>
+    <path d="M14 104 36 87 48 80 57 66 105 22" stroke="#eefaff" stroke-opacity=".72" stroke-width="1.25" stroke-linejoin="round"/>
+    <path d="M48 80 89 107 119 110" stroke="#ffffff" stroke-opacity=".82" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M5 108 34 33 112 6" stroke="#fff" stroke-opacity=".20" stroke-width="6"/>
+  </g>
+  <!-- Two razor-thin satellite shards echo the original angular glass language. -->
+  <path d="M15 73 25 45 29 40 19 70 7 91Z" fill="#cdeeff" stroke="#fff" stroke-opacity=".77" stroke-width=".65"/>
+  <path d="M78 112 100 116 115 115 91 119Z" fill="#a5c9e6" stroke="#eafaff" stroke-opacity=".75" stroke-width=".65"/>
+</svg>
