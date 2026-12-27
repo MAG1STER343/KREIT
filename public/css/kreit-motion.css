@@ -1,0 +1,272 @@
+/* KREIT / SIGNATURE — original cut-glass mark and lightweight interface motion.
+   No additional canvas, filters animated at full-screen size, or dependencies. */
+:root {
+    --motion-spring: cubic-bezier(.2,.78,.2,1);
+    --motion-fast: 190ms;
+    --motion-mark: url("/assets/kreit-mark.svg");
+}
+
+/* The 3D mark has a real static SVG face; the small optical flare is decorative. */
+.brand-icon-box.kreit-brand-signature {
+    position: relative;
+    width: 51px;
+    height: 51px;
+    padding: 4px;
+    border-radius: 15px;
+    border-color: rgba(224,245,255,.5);
+    background: radial-gradient(ellipse at 27% 12%, rgba(202,231,255,.24), transparent 60%),
+        linear-gradient(145deg,#24384e,#0b1525 63%,#283e57);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.36), inset 0 -1px rgba(113,174,223,.2),
+        0 5px 15px rgba(0,6,16,.42);
+    transform: none;
+    flex: 0 0 auto;
+}
+.brand-icon-box.login-signature { margin: 0 auto 14px; width: 53px; height: 53px; }
+.kreit-signature-mark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform-origin: 50% 52%;
+    filter: drop-shadow(0 2px 2px rgba(0,8,20,.55)) drop-shadow(0 0 5px rgba(183,229,255,.18));
+}
+.kreit-brand-signature > .kreit-signature-mark {
+    animation: signature-hover 8.2s ease-in-out infinite;
+}
+.kreit-brand-signature::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    pointer-events: none;
+    background: linear-gradient(117deg, transparent 28%, rgba(223,246,255,.15) 43%, #fff 50%,
+        rgba(194,231,255,.10) 56%, transparent 72%);
+    background-size: 250% 100%;
+    background-position: 100% 0;
+    -webkit-mask: var(--motion-mark) center / contain no-repeat;
+    mask: var(--motion-mark) center / contain no-repeat;
+    opacity: 0;
+    animation: signature-glare 8.2s linear infinite;
+}
+.brand-wrapper:hover .kreit-brand-signature,
+.brand-wrapper:focus-within .kreit-brand-signature {
+    border-color: rgba(240,251,255,.85);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.46), 0 0 18px rgba(172,220,255,.18),
+        0 6px 15px rgba(0,6,16,.45);
+}
+@keyframes signature-hover {
+    0%, 100% { transform: translate3d(0,0,0) rotate(-2.5deg); }
+    42% { transform: translate3d(0,-1.5px,0) rotate(4.2deg); }
+    78% { transform: translate3d(0,.4px,0) rotate(-.5deg); }
+}
+@keyframes signature-glare {
+    0%, 8%, 100% { opacity: 0; background-position: 100% 0; }
+    13% { opacity: .82; }
+    31% { opacity: .68; background-position: 0 0; }
+    36%, 99% { opacity: 0; background-position: 0 0; }
+}
+.hero-mark.hero-signature {
+    position: relative;
+    flex: 0 0 auto;
+    width: 35px;
+    min-width: 35px;
+    height: 35px;
+    padding: 3px;
+    border-radius: 11px;
+    background: linear-gradient(142deg, rgba(218,241,255,.22), rgba(44,78,123,.16));
+}
+.hero-signature .kreit-signature-mark { filter: drop-shadow(0 0 4px rgba(210,242,255,.22)); }
+.chain-stage-signature {
+    position: absolute;
+    z-index: 4;
+    left: clamp(12px, 2vw, 28px);
+    bottom: 38px;
+    width: 82px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+}
+.chain-stage-signature .kreit-signature-mark {
+    width: 49px;
+    height: 49px;
+    flex: 0 0 auto;
+    opacity: .90;
+    transform: rotate(-6deg);
+}
+.chain-stage-signature-caption {
+    padding-left: 7px;
+    border-left: 1px solid rgba(196,228,255,.28);
+    color: #c3d9ef;
+    font: 600 7px/1.5 var(--font-mono);
+    letter-spacing: .08em;
+    white-space: nowrap;
+}
+.chain-stage-signature-caption strong { display: block; color: #edf7ff; font-size: 9px; letter-spacing: .14em; }
+
+/* Frosted light responds to the pointer, but only within the hero. */
+.portal-refraction {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: inherit;
+}
+.portal-refraction::before {
+    content: "";
+    display: block;
+    width: 380px;
+    height: 380px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0;
+    transform: translate3d(calc(var(--light-x, 0px) - 190px), calc(var(--light-y, 0px) - 190px), 0);
+    transition: opacity 260ms ease;
+    background: radial-gradient(closest-side, rgba(162,214,255,.18), rgba(112,174,238,.08) 46%, transparent);
+}
+.portal-hero.motion-pointer .portal-refraction::before { opacity: 1; }
+
+/* Slide the selected glass piece; buttons still own their keyboard/focus/action semantics. */
+.tab-box-wrapper { position: relative; isolation: isolate; }
+.tab-box-wrapper > .tab-btn { position: relative; z-index: 1; }
+.motion-nav-indicator {
+    pointer-events: none;
+    position: absolute;
+    z-index: 0;
+    left: 0;
+    top: 0;
+    width: var(--nav-w, 0px);
+    height: var(--nav-h, 0px);
+    border: 1px solid rgba(224,246,255,.45);
+    border-radius: 15px;
+    background: linear-gradient(145deg, rgba(240,251,255,.35), rgba(138,200,247,.19) 48%, rgba(77,126,178,.25));
+    box-shadow: inset 0 1px rgba(251,255,255,.47), inset 0 -1px rgba(143,205,255,.21),
+        0 4px 12px rgba(0,10,22,.24);
+    transform: translate3d(var(--nav-x, 0px), var(--nav-y, 0px), 0);
+    opacity: 0;
+    transition: transform 360ms var(--motion-spring), width 260ms var(--motion-spring),
+        height 220ms var(--motion-spring), opacity 140ms ease;
+}
+.tab-box-wrapper.motion-nav-ready .motion-nav-indicator { opacity: 1; }
+.tab-box-wrapper.motion-nav-ready > .tab-btn.active {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+.tab-box-wrapper.motion-nav-ready > .tab-btn.active:hover { background: rgba(224,245,255,.06); }
+.tab-box-wrapper.motion-nav-initial .motion-nav-indicator { transition: none; }
+
+/* A small traveling highlight along a control edge, and a short tactile press. */
+.login-trigger-btn, .product-buy-button, .case-open-btn, .cyber-btn-submit {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition: transform var(--motion-fast) var(--motion-spring),
+        box-shadow var(--motion-fast) ease, filter var(--motion-fast) ease;
+}
+.login-trigger-btn::after, .product-buy-button::after, .case-open-btn::after,
+.cyber-btn-submit::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 10%, rgba(255,255,255,.60) 50%, transparent 90%);
+    opacity: 0;
+    transform: translate3d(-115%,0,0);
+    transition: transform 580ms var(--motion-spring), opacity 260ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .login-trigger-btn:hover::after, .product-buy-button:hover:not(:disabled)::after,
+    .case-open-btn:hover:not(:disabled)::after, .cyber-btn-submit:hover:not(:disabled)::after {
+        opacity: .62;
+        transform: translate3d(115%,0,0);
+    }
+    .kreit-subnav-btn, .pill-filter, .news-arrow {
+        transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease,
+            color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-spring),
+            box-shadow var(--motion-fast) ease;
+    }
+    .kreit-subnav-btn:hover, .pill-filter:hover { transform: translateY(-1px); }
+    .user-widget-horizontal, .market-card, .market-lot-card, .podium-card {
+        transition: box-shadow 230ms ease, border-color 230ms ease, transform 230ms var(--motion-spring);
+    }
+    .user-widget-horizontal:hover, .market-card:hover, .market-lot-card:hover, .podium-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(225,244,255,.48);
+        box-shadow: var(--depth-shadow-hover);
+    }
+}
+.tab-btn:active, .kreit-subnav-btn:active, .pill-filter:active, .news-arrow:active,
+.login-trigger-btn:active, .product-buy-button:active:not(:disabled),
+.case-open-btn:active:not(:disabled), .cyber-btn-submit:active:not(:disabled) {
+    transform: scale(.97);
+}
+
+/* Intro choreography and section transitions only trigger on visibility changes,
+   never the five-second live snapshot render. */
+@keyframes motion-arrival {
+    from { opacity: .30; transform: translate3d(0,9px,0); }
+    to { opacity: 1; transform: none; }
+}
+.motion-intro .portal-eyebrow { animation: motion-arrival 480ms var(--motion-spring) both; }
+.motion-intro .portal-heading { animation: motion-arrival 620ms 60ms var(--motion-spring) both; }
+.motion-intro .portal-hero-copy p { animation: motion-arrival 570ms 130ms var(--motion-spring) both; }
+.motion-intro .hero-tags { animation: motion-arrival 570ms 200ms var(--motion-spring) both; }
+.motion-intro .chain-stage-signature, .motion-intro .chain-stage-label,
+.motion-intro .chain-stage-coord { animation: motion-arrival 650ms 190ms var(--motion-spring) both; }
+.motion-reveal-once { animation: motion-arrival 520ms var(--motion-delay, 0ms) var(--motion-spring); }
+.view-section.active { animation: motion-view-in 330ms var(--motion-spring) both; }
+@keyframes motion-view-in {
+    from { opacity: .62; transform: translate3d(0,7px,0) scale(.998); }
+    to { opacity: 1; transform: none; }
+}
+.modal-overlay.active { animation: motion-overlay-in 210ms ease-out; }
+.modal-overlay.active .modal-card { animation: motion-modal-in 370ms var(--motion-spring); }
+@keyframes motion-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-modal-in {
+    from { opacity: .35; transform: translate3d(0,12px,0) scale(.972); }
+    to { opacity: 1; transform: none; }
+}
+.news-message { animation: motion-news-in 310ms var(--motion-spring); }
+@keyframes motion-news-in {
+    from { opacity: .30; transform: translate3d(9px,0,0); }
+    to { opacity: 1; transform: none; }
+}
+.motion-paused .kreit-brand-signature > .kreit-signature-mark,
+.motion-paused .kreit-brand-signature::after { animation-play-state: paused; }
+
+@media (max-width: 790px) {
+    .chain-stage-signature { left: 23px; bottom: 34px; }
+    .chain-stage-signature .kreit-signature-mark { width: 43px; height: 43px; }
+    .portal-refraction { display: none; }
+}
+@media (max-width: 480px) {
+    .brand-icon-box.kreit-brand-signature { width: 39px; height: 39px; padding: 3px; border-radius: 12px; }
+    .kreit-brand-signature::after { inset: 3px; }
+    .hero-mark.hero-signature { width: 29px; min-width: 29px; height: 29px; padding: 2px; border-radius: 9px; }
+    .chain-stage-signature { left: 17px; bottom: 28px; width: 72px; }
+    .chain-stage-signature .kreit-signature-mark { width: 36px; height: 36px; }
+    .chain-stage-signature-caption { font-size: 6px; padding-left: 5px; }
+    .chain-stage-signature-caption strong { font-size: 7px; }
+    .motion-nav-indicator { border-radius: 12px; }
+}
+@media (max-width: 340px) {
+    .brand-icon-box.kreit-brand-signature { width: 32px; height: 32px; border-radius: 10px; }
+    .chain-stage-signature-caption { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .kreit-brand-signature > .kreit-signature-mark, .kreit-brand-signature::after,
+    .motion-intro .portal-eyebrow, .motion-intro .portal-heading, .motion-intro .portal-hero-copy p,
+    .motion-intro .hero-tags, .motion-intro .chain-stage-signature, .motion-intro .chain-stage-label,
+    .motion-intro .chain-stage-coord, .motion-reveal-once, .view-section.active,
+    .modal-overlay.active, .modal-overlay.active .modal-card, .news-message { animation: none !important; }
+    .motion-nav-indicator { transition: none !important; }
+    .portal-refraction { display: none; }
+    .tab-btn:active, .kreit-subnav-btn:active, .pill-filter:active, .news-arrow:active,
+    .login-trigger-btn:active, .product-buy-button:active, .case-open-btn:active,
+    .cyber-btn-submit:active, .user-widget-horizontal:hover, .market-card:hover,
+    .market-lot-card:hover, .podium-card:hover { transform: none; }
+}
