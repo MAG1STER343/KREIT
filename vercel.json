@@ -1,3 +1,18 @@
 {
-  "framework": null
+  "framework": null,
+  "functions": {
+    "api/**/*.js": {
+      "includeFiles": "data/cache_database.json"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/banner/:id",
+      "destination": "/api/banner"
+    },
+    {
+      "source": "/api/user/:id",
+      "destination": "/api/user"
+    }
+  ]
 }

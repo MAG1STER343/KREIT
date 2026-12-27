@@ -1,42 +1,31 @@
-const fs = require('fs');
-const path = require('path');
+const { fetchBot, BotApiError, DIAGNOSTICS, setCors } = require('../lib/bot-proxy');
+const { loadStaticSnapshot } = require('../lib/bot-data');
 
 module.exports = async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    setCors(res, 'GET, OPTIONS');
     if (req.method === 'OPTIONS') return res.status(204).end();
-
-    const botUrl = process.env.BOT_API_URL;
-    let isOnline = false;
-    let botName = 'GENY';
-
-    if (botUrl) {
-        try {
-            const statusUrl = botUrl.replace(/\/sync\/?$/, '/status');
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 1800);
-            const resp = await fetch(statusUrl, { signal: controller.signal });
-            clearTimeout(timeoutId);
-            if (resp.ok) {
-                const st = await resp.json();
-                isOnline = true;
-                botName = st.bot || 'GENY';
-            }
-        } catch (e) {}
-    }
-
-    let usersCount = 0;
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Метод не поддерживается.' });
+    let online = false, botName = 'GENY', code = null;
     try {
-        const cachePath = path.join(process.cwd(), 'data', 'cache_database.json');
-        if (fs.existsSync(cachePath)) {
-            const c = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-            usersCount = (c.users || []).length;
-        }
-    } catch (e) {}
-
+        const upstream = await fetchBot('status', { timeoutMs: 4000 });
+        if (upstream.status !== 200) throw new BotApiError('BOT_HTTP_ERROR');
+        const data = upstream.data;
+        if (typeof data.bot_online === 'boolean') online = data.bot_online;
+        else if (['online', 'offline'].includes(data.status)) online = data.status === 'online';
+        else throw new BotApiError('BOT_INVALID_RESPONSE');
+        if (typeof data.bot === 'string') botName = data.bot;
+        if (!online) code = 'DISCORD_OFFLINE';
+    } catch (error) {
+        code = error instanceof BotApiError ? error.code : 'BOT_UNREACHABLE';
+    }
+    const saved = await loadStaticSnapshot();
     return res.status(200).json({
-        bot_online: isOnline,
+        bot_online: online,
         bot_name: botName,
-        users_count: usersCount,
+        mode: online ? 'live' : 'cached',
+        connection_error: code,
+        diagnostic: code ? DIAGNOSTICS[code] : null,
+        users_count: (saved.users || []).length,
         sync_interval_seconds: 5,
         server_time: Math.floor(Date.now() / 1000)
     });

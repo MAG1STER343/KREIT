@@ -12,6 +12,7 @@
     let selectedColor = "all";
     let sortBy = "coins";
     let shopCatalog = null;
+    let isCaseOpening = false;
     let shopCatalogLoading = false;
     let lastShopCatalogAttemptAt = 0;
     let newsItems = [];
@@ -21,10 +22,23 @@
 
     // Current authorized user (saved in localStorage)
     let currentUser = null;
+    let needsFreshLogin = false;
+    // Discord IDs are decimal strings. An unsafe JS number has already lost digits.
+    function snowflake(value) {
+        if (typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value)) return value;
+        if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+        return "";
+    }
     try {
         const savedAuth = localStorage.getItem("kreit_auth_user");
         if (savedAuth) {
-            currentUser = JSON.parse(savedAuth);
+            const saved = JSON.parse(savedAuth);
+            const id = saved && snowflake(saved.user_id);
+            if (id) currentUser = { ...saved, user_id: id };
+            else {
+                needsFreshLogin = true;
+                localStorage.removeItem("kreit_auth_user");
+            }
         }
     } catch (e) {
         currentUser = null;
@@ -50,74 +64,28 @@
 
     function getGenColorHex(val) {
         if (!val) return "#ffffff";
-        if (typeof val === "string" && val.startsWith("#")) return val;
+        if (typeof val === "string" && /^#[0-9a-f]{6}$/i.test(val)) return val;
         const intVal = parseInt(val, 10);
-        if (isNaN(intVal)) return "#ffffff";
+        if (!Number.isSafeInteger(intVal) || intVal < 0 || intVal > 0xffffff) return "#ffffff";
         return "#" + intVal.toString(16).padStart(6, "0");
     }
 
     // ================== DATA FETCHING & CONTINUOUS CONNECTION ==================
     let isFetching = false;
 
-    // Прямой адрес бота. При запуске через local_server.py бот и сайт на одной машине
-    // (бот слушает 127.0.0.1:5055), поэтому этот адрес корректен для локальной разработки.
-    const BOT_DIRECT_URL = "http://127.0.0.1:5055";
-
     async function fetchSyncData() {
         if (isFetching) return;
         isFetching = true;
-
-        let data = null;
-        let isDirect = false;
-
-        // 1. Попытка прямого соединения с ботом (http://127.0.0.1:5055/api/sync)
-        // Сайт, открытый с localhost, и бот работают на одной машине.
-        // Если бот не отвечает — тихо переходим к серверу API.
-        if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 1200);
-                const directResp = await fetch(`${BOT_DIRECT_URL}/api/sync`, { signal: controller.signal });
-                clearTimeout(timeoutId);
-                if (directResp.ok) {
-                    data = await directResp.json();
-                    data.bot_online = true;
-                    data.is_cached = false;
-                    isDirect = true;
-                    // При прямом соединении ссылки на медиа (баннеры) указывают на бот-API:
-                    // нормализуем их на абсолютный адрес бота
-                    if (Array.isArray(data.users)) {
-                        data.users.forEach(u => {
-                            if (u.banner_url && u.banner_url.startsWith("/api/")) {
-                                u.banner_url = BOT_DIRECT_URL + u.banner_url;
-                            }
-                        });
-                    }
-                }
-            } catch (e) {
-                // direct failed — идём через сервер API
-            }
-        }
-
-        // 2. Обращение через сервер API
-        if (!data) {
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 2000);
-                const resp = await fetch("/api/sync", { signal: controller.signal });
-                clearTimeout(timeoutId);
-                if (resp.ok) {
-                    data = await resp.json();
-                }
-            } catch (e) {
-                console.warn("[SYNC] Запрос к API не ответил:", e);
-            }
-        }
-
-        if (data) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        try {
+            const response = await fetch("/api/sync", { signal: controller.signal, cache: "no-store" });
+            if (!response.ok) throw new Error("API HTTP " + response.status);
+            const data = await response.json();
+            if (!data || typeof data !== "object") throw new Error("Некорректный ответ API");
             globalData = data;
-            const online = Boolean(data.bot_online || isDirect);
-            updateStatusBadge(online, data.last_sync, data.is_cached);
+            const online = data.bot_online === true;
+            updateStatusBadge(online, data.last_sync, data.is_cached, data.diagnostic);
             updateStatsOverview(data.stats, data.users);
             syncCurrentUserData();
             renderActiveView();
@@ -125,16 +93,21 @@
                 lastNewsFetchAt = Date.now();
                 fetchNews();
             }
-        } else {
+        } catch (error) {
+            // Keep the previous snapshot available, but fail closed for transactions.
+            if (globalData) globalData = { ...globalData, bot_online: false, is_cached: true };
             updateStatusBadge(false, 0, true);
+            renderActiveView();
+            console.warn("[SYNC] API временно недоступен:", error.message);
+        } finally {
+            clearTimeout(timeoutId);
+            isFetching = false;
         }
-
-        isFetching = false;
     }
 
     function syncCurrentUserData() {
         if (!currentUser || !globalData || !globalData.users) return;
-        const fresh = globalData.users.find(u => String(u.user_id) === String(currentUser.user_id));
+        const fresh = globalData.users.find(u => snowflake(u.user_id) === snowflake(currentUser.user_id));
         if (fresh) {
             currentUser = { ...currentUser, ...fresh };
             try {
@@ -167,7 +140,7 @@
         if (!currentUser) {
             hero.style.display = "none";
             if (loginBtn) loginBtn.classList.remove("logged-in");
-            if (loginLabel) loginLabel.innerText = "ВОЙТИ";
+            if (loginLabel) loginLabel.innerText = needsFreshLogin ? "ВОЙТИ СНОВА" : "ВОЙТИ";
             return;
         }
 
@@ -237,11 +210,12 @@
         }
     }
 
-    function updateStatusBadge(isOnline, lastSync, isCached) {
+    function updateStatusBadge(isOnline, lastSync, isCached, diagnostic) {
         const badge = document.getElementById("bot-status-badge");
         const statusText = document.getElementById("bot-status-text");
         const syncTimer = document.getElementById("sync-timer-text");
 
+        badge.title = diagnostic || (isOnline ? "Соединение с Discord-ботом активно" : "Связь с ботом недоступна");
         if (isOnline) {
             badge.className = "status-pill online";
             statusText.innerText = "БОТ В СЕТИ";
@@ -272,9 +246,18 @@
         if (kreitSubnav) kreitSubnav.style.display = currentTab === "kreit" ? "flex" : "none";
 
         let visibleView = currentTab === "kreit" ? currentKreitView : currentTab;
-        document.querySelectorAll(".view-section").forEach(section => section.classList.remove("active"));
-        const activeSection = document.getElementById(`view-${visibleView}`);
-        if (activeSection) activeSection.classList.add("active");
+        const app = document.querySelector(".app-container");
+        if (app) {
+            app.dataset.activeTab = currentTab;
+            app.dataset.activeView = visibleView;
+        }
+        document.querySelectorAll(".view-section").forEach(section => {
+            section.classList.toggle("active", section.id === "view-" + visibleView);
+        });
+        document.querySelectorAll(".tab-btn").forEach(button =>
+            button.setAttribute("aria-pressed", String(button.dataset.tab === currentTab)));
+        document.querySelectorAll(".kreit-subnav-btn").forEach(button =>
+            button.setAttribute("aria-pressed", String(button.dataset.kreitView === currentKreitView)));
 
         if (globalData && visibleView === "leaderboard") renderLeaderboard();
         if (globalData && visibleView === "users") renderUsersCatalog();
@@ -288,7 +271,7 @@
         const guestLock = document.getElementById("profile-guest-lock");
         const profileContent = document.getElementById("profile-auth-content");
         if (!currentUser) {
-            guestLock.style.display = "block";
+            guestLock.style.display = "grid";
             profileContent.style.display = "none";
             return;
         }
@@ -346,8 +329,8 @@
     function renderShopView() {
         const hasSession = Boolean(currentUser && currentUser.site_token);
         const isOnline = Boolean(globalData && globalData.bot_online);
-        document.getElementById("shop-guest-lock").style.display = hasSession ? "none" : "block";
-        document.getElementById("shop-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("shop-guest-lock").style.display = hasSession ? "none" : "grid";
+        document.getElementById("shop-offline-lock").style.display = hasSession && !isOnline ? "grid" : "none";
         document.getElementById("shop-auth-content").style.display = hasSession && isOnline ? "block" : "none";
 
         if (!hasSession || !isOnline) return;
@@ -456,9 +439,10 @@
     function renderCaseView() {
         const hasSession = Boolean(currentUser && currentUser.site_token);
         const isOnline = Boolean(globalData && globalData.bot_online);
-        document.getElementById("case-guest-lock").style.display = hasSession ? "none" : "block";
-        document.getElementById("case-offline-lock").style.display = hasSession && !isOnline ? "block" : "none";
+        document.getElementById("case-guest-lock").style.display = hasSession ? "none" : "grid";
+        document.getElementById("case-offline-lock").style.display = hasSession && !isOnline ? "grid" : "none";
         document.getElementById("case-auth-content").style.display = hasSession && isOnline ? "block" : "none";
+        document.getElementById("btn-open-case").disabled = !hasSession || !isOnline || isCaseOpening;
         if (hasSession) {
             document.getElementById("case-user-count").innerText = `${currentUser.cases_count || 0}`;
             document.getElementById("case-user-coins").innerText = `${formatNumber(currentUser.coins)} G.COIN`;
@@ -472,56 +456,25 @@
         return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
     }
 
-    // Единая точка входа для авторизации: сначала через API сайта,
-    // при сетевой ошибке — напрямую к боту (актуально для localhost).
-    // Возвращает распарсенный JSON; бросает Error с человекочитаемым текстом.
+    // Авторизация только через настроенный сервер сайта.
     async function postLogin(payload) {
-        const attempts = [
-            () => fetch("/api/login", {
+        let response;
+        try {
+            response = await fetch("/api/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            })
-        ];
-        // Прямой фолбэк на бота — только когда сайт открыт локально
-        if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-            attempts.push(() => fetch(`${BOT_DIRECT_URL}/api/login`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            }));
+                body: JSON.stringify(payload),
+            });
+        } catch (error) {
+            throw new Error("Нет связи с сервером. Повторите попытку после подключения бота.");
         }
-
-        let lastError = null;
-        for (const attempt of attempts) {
-            try {
-                const resp = await attempt();
-                // Пустое тело или не-JSON (например, HTML-заглушка прокси) не должны ронять вход
-                const text = await resp.text();
-                let result = null;
-                try {
-                    result = text ? JSON.parse(text) : null;
-                } catch (e) {
-                    result = null;
-                }
-                if (result) {
-                    if (result.error) {
-                        // Ответ бота с понятной причиной (неверный пароль, код и т.д.)
-                        return { success: false, error: result.error };
-                    }
-                    return result;
-                }
-                lastError = new Error(
-                    resp.ok
-                        ? "Пустой ответ сервера. Убедитесь, что бот запущен."
-                        : `Сервер ответил ошибкой (HTTP ${resp.status}). Бот должен быть онлайн.`
-                );
-            } catch (netErr) {
-                lastError = new Error("Нет соединения с сервером. Убедитесь, что бот запущен и сайт доступен.");
-            }
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result || result.success !== true) {
+            return { success: false, error: result && result.error ? result.error : "Вход недоступен. HTTP " + response.status };
         }
-        throw lastError || new Error("Не удалось выполнить вход.");
+        return result;
     }
+
     async function submitShopPurchase(button) {
         if (!currentUser || !currentUser.site_token) {
             document.getElementById("btn-open-login").click();
@@ -575,6 +528,7 @@
     }
 
     async function spinCase() {
+        if (isCaseOpening) return;
         const button = document.getElementById("btn-open-case");
         const message = document.getElementById("case-message");
         if (!currentUser || !currentUser.site_token) {
@@ -586,6 +540,7 @@
             return;
         }
 
+        isCaseOpening = true;
         button.disabled = true;
         message.innerText = "Связываемся с ботом и проверяем баланс…";
         try {
@@ -612,7 +567,8 @@
         } catch (error) {
             message.innerText = error.message || "Не удалось открыть кейс";
         } finally {
-            button.disabled = false;
+            isCaseOpening = false;
+            renderCaseView();
         }
     }
 
@@ -678,7 +634,7 @@
             const genNum = user.gen_number || "—";
             const avatarUrl = user.avatar_url || "https://cdn.discordapp.com/embed/avatars/0.png";
 
-            const isMe = Boolean(currentUser && String(currentUser.user_id) === String(user.user_id));
+            const isMe = Boolean(currentUser && snowflake(currentUser.user_id) === snowflake(user.user_id));
             const meBadge = isMe ? `<span class="current-user-badge">✨ ЭТО ВЫ</span>` : "";
             const meClass = isMe ? " is-current-user" : "";
 
@@ -703,14 +659,14 @@
             }
 
             return `
-                <div class="podium-column ${rankClass}${meClass}" onclick="window.KREIT.openUserModal(${user.user_id})">
+                <div class="podium-column ${rankClass}${meClass}" data-user-id="${snowflake(user.user_id)}" role="button" tabindex="0" aria-label="Открыть профиль ${escapeHtml(name)}">
                     <div class="podium-card">
                         <div class="podium-badge-wrapper">
                             <span class="podium-rank-pill">${rankPill}</span>
                         </div>
                         <div class="podium-avatar-wrapper">
                             <div class="avatar-cyber-ring" style="--ring-color: ${hex};">
-                                <img src="${avatarUrl}" class="podium-avatar" style="border-color: ${hex};" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+                                <img src="${escapeHtml(avatarUrl)}" class="podium-avatar" style="border-color: ${hex};" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
                             </div>
                             <div class="avatar-rank-disc">${crownIcon}</div>
                         </div>
@@ -753,16 +709,16 @@
             const rank = idx + 4;
             const hex = getGenColorHex(u.gen_color_value);
             const shieldImg = getShieldPath(u.factor);
-            const isMe = Boolean(currentUser && String(currentUser.user_id) === String(u.user_id));
+            const isMe = Boolean(currentUser && snowflake(currentUser.user_id) === snowflake(u.user_id));
             const rowClass = isMe ? ' class="is-current-user"' : "";
             const meBadge = isMe ? `<span class="current-user-badge">✨ ВЫ</span>` : "";
 
             return `
-                <tr${rowClass} onclick="window.KREIT.openUserModal(${u.user_id})">
+                <tr${rowClass} data-user-id="${snowflake(u.user_id)}" tabindex="0" aria-label="Открыть профиль ${escapeHtml(u.display_name || u.username || "Пользователь")}">
                     <td class="mono-val" style="color: var(--text-muted); width: 60px;">#${rank}</td>
                     <td>
                         <div class="user-title-cell">
-                            <img src="${u.avatar_url}" class="table-user-av" style="border-color: ${hex}">
+                            <img src="${escapeHtml(u.avatar_url || "/assets/server_icon.png")}" class="table-user-av" style="border-color: ${hex}">
                             <div>
                                 <div class="table-user-name">${escapeHtml(u.display_name || u.username)} ${meBadge}</div>
                                 <div class="table-user-sub">${escapeHtml(u.gen_color || "Цвет GEN")}</div>
@@ -830,7 +786,7 @@
             const shieldImg = getShieldPath(u.factor);
             const presents = u.equipped_presents || [];
 
-            const isMe = Boolean(currentUser && String(currentUser.user_id) === String(u.user_id));
+            const isMe = Boolean(currentUser && snowflake(currentUser.user_id) === snowflake(u.user_id));
             const meClass = isMe ? " is-current-user" : "";
             const meBadge = isMe ? `<span class="current-user-badge">✨ ВЫ</span>` : "";
 
@@ -844,9 +800,9 @@
             }
 
             return `
-                <div class="user-widget-horizontal${meClass}" onclick="window.KREIT.openUserModal(${u.user_id})" style="--user-glow: ${hex}; border-left: 4px solid ${hex};">
+                <div class="user-widget-horizontal${meClass}" data-user-id="${snowflake(u.user_id)}" tabindex="0" aria-label="Открыть профиль ${escapeHtml(u.display_name || u.username || "Пользователь")}" style="--user-glow: ${hex}; border-left: 4px solid ${hex};">
                     <div class="uwh-left">
-                        <img src="${u.avatar_url}" class="uwh-avatar" style="border: 2px solid ${hex};">
+                        <img src="${escapeHtml(u.avatar_url || "/assets/server_icon.png")}" class="uwh-avatar" style="border: 2px solid ${hex};">
                         <div class="uwh-user-meta">
                             <div class="uwh-username">${escapeHtml(u.display_name || u.username)} ${meBadge}</div>
                             <div class="uwh-gen-row">
@@ -920,7 +876,9 @@
     window.KREIT = {
         openUserModal: function (userId) {
             if (!globalData || !globalData.users) return;
-            const u = globalData.users.find(x => x.user_id === userId);
+            const id = snowflake(userId);
+            if (!id) return;
+            const u = globalData.users.find(x => snowflake(x.user_id) === id);
             if (!u) return;
 
             const hex = getGenColorHex(u.gen_color_value);
@@ -987,6 +945,17 @@
 
     // ================== EVENT LISTENERS ==================
     document.addEventListener("DOMContentLoaded", () => {
+        // User profile cards stay exact for 64-bit Discord IDs and support keyboard activation.
+        document.addEventListener("click", event => {
+            const target = event.target.closest("[data-user-id]");
+            if (target && target.dataset.userId) window.KREIT.openUserModal(target.dataset.userId);
+        });
+        document.addEventListener("keydown", event => {
+            if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-user-id]")) {
+                event.preventDefault();
+                window.KREIT.openUserModal(event.target.dataset.userId);
+            }
+        });
         // Initial auth check and hero banner render
         renderAuthHeroBanner();
         renderActiveView();
@@ -998,6 +967,7 @@
                 btn.classList.add("active");
                 currentTab = btn.dataset.tab;
                 renderActiveView();
+                window.scrollTo({top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
             });
         });
 
@@ -1009,6 +979,7 @@
                 currentTab = "kreit";
                 document.querySelectorAll(".tab-btn").forEach(item => item.classList.toggle("active", item.dataset.tab === "kreit"));
                 renderActiveView();
+                window.scrollTo({top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
             });
         });
 
@@ -1207,8 +1178,9 @@
 
                 try {
                     const result = await postLogin({ username, password });
-                    if (result.success && result.user) {
-                        currentUser = { ...result.user, site_token: result.token || null };
+                    if (result.success && result.user && snowflake(result.user.user_id)) {
+                        currentUser = { ...result.user, user_id: snowflake(result.user.user_id), site_token: result.token || null };
+                        needsFreshLogin = false;
                         try {
                             localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                         } catch (e) {}
@@ -1258,8 +1230,9 @@
 
                 try {
                     const result = await postLogin({ quick_code: code });
-                    if (result.success && result.user) {
-                        currentUser = { ...result.user, site_token: result.token || null };
+                    if (result.success && result.user && snowflake(result.user.user_id)) {
+                        currentUser = { ...result.user, user_id: snowflake(result.user.user_id), site_token: result.token || null };
+                        needsFreshLogin = false;
                         try {
                             localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                         } catch (e) {}
@@ -1355,8 +1328,9 @@
             if (requestBody) {
                 try {
                     const result = await postLogin(requestBody);
-                    if (result.success && result.user) {
-                        currentUser = { ...result.user, site_token: result.token || null };
+                    if (result.success && result.user && snowflake(result.user.user_id)) {
+                        currentUser = { ...result.user, user_id: snowflake(result.user.user_id), site_token: result.token || null };
+                        needsFreshLogin = false;
                         try {
                             localStorage.setItem("kreit_auth_user", JSON.stringify(currentUser));
                         } catch (e) {}
