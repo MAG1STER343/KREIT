@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KREIT · GENY NETWORK — Официальный портал</title>
     <meta name="description" content="Интерактивный портал GENY: пользователи, GEN-номера, фактор доверия, рейтинги и биржа в реальном времени.">
-    <link rel="icon" type="image/png" href="/assets/emojis/btn_gen.png">
+    <link rel="icon" type="image/svg+xml" href="/assets/kreit-mark.svg">
     <meta name="theme-color" content="#080d16">
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/kreit-glass.css">
+    <link rel="stylesheet" href="/css/kreit-motion.css">
 </head>
 <body>
 
@@ -17,8 +18,8 @@
         <!-- Header -->
         <header class="header-box">
             <div class="brand-wrapper">
-                <div class="brand-icon-box">
-                    <img id="brand-server-icon" src="/assets/server_icon.png" class="brand-server-icon" alt="Server Icon" onerror="this.src='/assets/emojis/btn_gen.png'">
+                <div class="brand-icon-box kreit-brand-signature" aria-hidden="true">
+                    <img src="/assets/kreit-mark.svg" class="kreit-signature-mark" width="43" height="43" alt="">
                 </div>
                 <div>
                     <h1 class="brand-title" id="brand-title">KREIT · GENY</h1>
@@ -61,8 +62,9 @@
 
         <section class="portal-hero" aria-labelledby="portal-title">
             <div class="hero-light" aria-hidden="true"></div>
+            <div class="portal-refraction" aria-hidden="true"></div>
             <div class="portal-hero-copy">
-                <div class="portal-eyebrow"><span class="hero-mark">K<span>·</span></span> GENY NETWORK <span class="hero-divider"></span> DIGITAL UNIVERSE</div>
+                <div class="portal-eyebrow"><span class="hero-mark hero-signature" aria-hidden="true"><img src="/assets/kreit-mark.svg" class="kreit-signature-mark" width="29" height="29" alt=""></span> GENY NETWORK <span class="hero-divider"></span> DIGITAL UNIVERSE</div>
                 <h2 id="portal-title" class="portal-heading">Твой GEN.<br><span>Твоя история.</span></h2>
                 <p>Пространство твоей цифровой идентичности. Исследуй коллекцию GEN, участников, биржу и магазин сообщества.</p>
                 <div class="hero-tags" aria-label="Возможности портала">
@@ -72,6 +74,10 @@
             <div class="chain-stage" aria-hidden="true">
                 <div class="chain-fallback"></div>
                 <canvas id="chain-canvas"></canvas>
+                <div class="chain-stage-signature">
+                    <img class="kreit-signature-mark" src="/assets/kreit-mark.svg" width="49" height="49" alt="">
+                    <span class="chain-stage-signature-caption"><strong>KREIT</strong>ICE / 01</span>
+                </div>
                 <div class="chain-stage-label"><span>01 — KREIT SERIES</span><span> CHROME / ICE</span></div>
                 <div class="chain-stage-coord">GENY<span> //</span> 01</div>
             </div>
@@ -467,8 +473,8 @@
         <div class="modal-card login-modal-card">
             <button class="modal-close" id="btn-close-login">&times;</button>
             <div class="login-modal-header">
-                <div class="brand-icon-box" style="margin: 0 auto 14px; width: 48px; height: 48px;">
-                    <img src="/assets/server_icon.png" style="width: 100%; height: 100%; border-radius: 4px;" alt="Server">
+                <div class="brand-icon-box kreit-brand-signature login-signature" aria-hidden="true">
+                    <img src="/assets/kreit-mark.svg" class="kreit-signature-mark" width="43" height="43" alt="">
                 </div>
                 <h2 class="login-modal-title">ВХОД В KREIT · GENY</h2>
                 <div class="login-modal-sub">Выберите способ авторизации</div>
@@ -537,5 +543,6 @@
     <!-- Scripts -->
     <script src="/js/app.js"></script>
     <script src="/js/chain-scene.js" defer></script>
+    <script src="/js/kreit-motion.js" defer></script>
 </body>
 </html>
